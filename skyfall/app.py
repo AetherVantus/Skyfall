@@ -295,13 +295,43 @@ class SkyfallApp:
         if engine == "off":
             self.set_status("Speech input is off (Settings). Type your request.")
             return
+        if self.cfg.auto_stop_listening:
+            self.recorder.on_silence = lambda: self.q.put((self._auto_stop, ()))
+        else:
+            self.recorder.on_silence = None
         try:
             self.recorder.start()
         except Exception as e:
             self.set_status(f"Microphone error: {e}")
             return
         self.mic_btn.configure(text="■ Done", bg="#c0392b")
-        self.set_status("Listening... press Ctrl+Space or Done when finished.")
+        self.set_status("Listening... I'll stop when you pause (or press Ctrl+Space).")
+        if engine == "whisper":
+            threading.Thread(target=self._live_partial, daemon=True).start()
+
+    def _auto_stop(self) -> None:
+        if self.recorder.recording:
+            self.toggle_talk()
+
+    def _live_partial(self) -> None:
+        """Show what Whisper hears while you talk (every ~1.5 s), so you can see it's on track."""
+        from skyfall.voice import RATE, transcribe, write_wav
+        tmp = data_dir() / "partial.wav"
+        while self.recorder.recording:
+            time.sleep(1.5)
+            audio = self.recorder.snapshot()
+            if not self.recorder.recording or len(audio) < RATE * 2:
+                continue
+            try:
+                text = transcribe(write_wav(audio[-RATE * 2 * 20:], tmp), "whisper", self.cfg.effective_whisper_model())
+            except Exception:
+                return
+            if text and self.recorder.recording:
+                self.q.put((self.set_status, (f"Heard: {text[-140:]}",)))
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
 
     def _toggle_voice_typing(self) -> None:
         """Windows' built-in voice typing (Win+H) dictates into Skyfall's text box."""

@@ -24,18 +24,62 @@ log = logging.getLogger("skyfall.voice")
 RATE = 16000
 
 
+def rms(chunk: bytes) -> float:
+    import array
+    import math
+    a = array.array("h", chunk[: len(chunk) - len(chunk) % 2])
+    if not a:
+        return 0.0
+    return math.sqrt(sum(x * x for x in a[::4]) / max(1, len(a[::4])))
+
+
+class SilenceDetector:
+    """Ends a recording after you stop talking: speech, then `hang` seconds of quiet."""
+
+    def __init__(self, hang: float = 1.2, max_seconds: float = 60.0, min_level: float = 450.0):
+        self.hang, self.max_seconds, self.min_level = hang, max_seconds, min_level
+        self.noise = None
+        self.heard_speech = False
+        self.quiet_for = 0.0
+        self.elapsed = 0.0
+
+    def feed(self, level: float, seconds: float) -> bool:
+        """Returns True when the recording should stop."""
+        self.elapsed += seconds
+        if self.elapsed < 0.3:  # learn the room's noise level first
+            self.noise = level if self.noise is None else max(self.noise, level)
+            return False
+        threshold = max(self.min_level, (self.noise or 0) * 2.5)
+        if level > threshold:
+            self.heard_speech = True
+            self.quiet_for = 0.0
+        elif self.heard_speech:
+            self.quiet_for += seconds
+        return (self.heard_speech and self.quiet_for >= self.hang) or self.elapsed >= self.max_seconds
+
+
 class Recorder:
     def __init__(self) -> None:
         self._frames: list[bytes] = []
         self._stream = None
         self.recording = False
+        self.on_silence = None  # called once (from the audio thread) when you stop talking
+
+    def snapshot(self) -> bytes:
+        return b"".join(self._frames)
 
     def start(self) -> None:
         import sounddevice as sd
         self._frames = []
+        detector = SilenceDetector()
+        fired = [False]
 
         def cb(indata, frames, time_info, status):
-            self._frames.append(bytes(indata))
+            chunk = bytes(indata)
+            self._frames.append(chunk)
+            if self.on_silence and not fired[0] and detector.feed(rms(chunk), frames / RATE):
+                fired[0] = True
+                self.on_silence()
 
         self._stream = sd.RawInputStream(samplerate=RATE, channels=1, dtype="int16", callback=cb)
         self._stream.start()
@@ -51,13 +95,16 @@ class Recorder:
         audio = b"".join(self._frames)
         if len(audio) < RATE * 2 * 0.3:  # under 0.3 s: nothing said
             return None
-        path = data_dir() / "last_utterance.wav"
-        with wave.open(str(path), "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(RATE)
-            w.writeframes(audio)
-        return path
+        return write_wav(audio, data_dir() / "last_utterance.wav")
+
+
+def write_wav(audio: bytes, path: Path) -> Path:
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(audio)
+    return path
 
 
 def whisper_available() -> bool:

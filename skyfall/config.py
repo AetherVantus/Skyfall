@@ -25,6 +25,13 @@ BACKENDS = ["anthropic-api", "claude-code-cli", "ollama"]
 MODES = ["auto", "confirm", "guide"]  # auto = act, ask before risky; confirm = ask every step; guide = never act
 STT_ENGINES = ["auto", "whisper", "voice-typing", "off"]  # auto = whisper if bundled, else voice-typing
 EFFORTS = ["low", "medium", "high"]
+# Speed presets for the Claude backends: (model, effort)
+SPEEDS = {
+    "fast": ("claude-haiku-5-5", "low"),
+    "balanced": ("claude-sonnet-5-5", "low"),
+    "best": ("claude-opus-5-5", "medium"),
+}
+SPEED_NAMES = ["fast", "balanced", "best", "custom"]
 
 
 def app_dir() -> Path:
@@ -113,8 +120,10 @@ def unprotect_secret(stored: str) -> str:
 @dataclass
 class Config:
     backend: str = "anthropic-api"
+    speed: str = "best"                 # fast | balanced | best | custom (custom uses model + effort below)
     model: str = "claude-opus-5-5"
     effort: str = "medium"
+    opus_fast_mode: bool = False        # Claude Opus fast output (about 2x the price per token)
     api_key_protected: str = ""
     claude_cli_path: str = ""          # blank = find "claude" on PATH
     ollama_url: str = "http://127.0.0.1:11434"
@@ -128,6 +137,7 @@ class Config:
     whisper_model: str = "auto"         # auto picks tiny.en on small laptops, base.en otherwise
     monitor: str = "primary"            # primary | mouse (the screen the pointer is on) | 1, 2, 3...
     speak_replies: bool = False
+    auto_stop_listening: bool = True    # stop recording when you pause
     hotkey: str = "<ctrl>+<space>"     # toggle talk
     max_steps: int = 40                 # model round trips per request
     screenshot_max_width: int = 1366    # docs: 1366x768 is a good cost/quality point
@@ -148,6 +158,10 @@ class Config:
         self.api_key_protected = protect_secret(value.strip())
 
     # -- resolved values
+    def effective_model(self) -> tuple[str, str]:
+        """(model, effort) for the chosen speed preset."""
+        return SPEEDS.get(self.speed, (self.model, self.effort))
+
     def effective_ollama_model(self) -> str:
         from skyfall.hardware import resolve_model
         return resolve_model(self.ollama_preset, self.ollama_model)
@@ -193,6 +207,8 @@ class Config:
             self.ollama_preset = "auto"
         if self.monitor not in ("primary", "mouse") and not str(self.monitor).isdigit():
             self.monitor = "primary"
+        if self.speed not in SPEED_NAMES:
+            self.speed = "best"
         if self.effort not in EFFORTS:
             self.effort = "medium"
         self.max_steps = max(1, min(int(self.max_steps), 200))

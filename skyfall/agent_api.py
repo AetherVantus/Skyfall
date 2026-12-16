@@ -6,12 +6,13 @@ we gate and run each one in order -> return one tool_result per call -> repeat.
 from __future__ import annotations
 
 import logging
+import time
 
 from skyfall.executor import ActionError, Executor
 from skyfall.prompts import system_prompt
 from skyfall.gate import READ_ONLY as READ_ONLY_MEMBERS, Gate, describe_action  # noqa: F401
 from skyfall.safety import StopFlag
-from skyfall.screen import Screen, png_b64
+from skyfall.screen import Screen, image_block
 
 log = logging.getLogger("skyfall.api")
 
@@ -154,17 +155,20 @@ class ApiAgent:
     # ------------------------------------------------------------------
     def _request_kwargs(self, messages):
         betas = ["thinking-display-updates-2026-08-18"]
+        model, effort = self.cfg.effective_model()
         kwargs = dict(
-            model=self.cfg.model,
+            model=model,
             max_tokens=32000,
             system=self._system,
             thinking={"type": "adaptive", "display": "updates"},
-            output_config={"effort": self.cfg.effort},
+            output_config={"effort": effort},
             tools=[toolset_entry(self.cfg.mode), *CUSTOM_TOOLS],
             cache_control={"type": "ephemeral"},
             messages=messages,
         )
-        if self.cfg.server_fallbacks and self.cfg.model in ("claude-opus-5-5", "claude-sonnet-5-5"):
+        if self.cfg.opus_fast_mode and model == "claude-opus-5-5":
+            kwargs["speed"] = "fast"
+        if self.cfg.server_fallbacks and model in ("claude-opus-5-5", "claude-sonnet-5-5"):
             betas.append("server-side-fallback-2026-07-01")
             kwargs["fallbacks"] = "default"
         kwargs["betas"] = betas
@@ -179,7 +183,7 @@ class ApiAgent:
             "role": "user",
             "content": [
                 {"type": "text", "text": f"{context}The user said: {request}\n\nCurrent screen:"},
-                {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": png_b64(img)}},
+                image_block(img),
             ],
         }
 
@@ -216,6 +220,7 @@ class ApiAgent:
             messages.append({"role": "assistant", "content": response.content})
             results = []
             halted = False
+            last_computer = None  # (member name, result) of the last computer action in this batch
             for block in response.content:
                 btype = getattr(block, "type", None)
                 if btype == "thinking" and getattr(block, "thinking", ""):
@@ -225,8 +230,11 @@ class ApiAgent:
                     self.ui.say(last_text)
                 elif btype == "tool_use":
                     results.append(self._handle_tool(block, halted))
-                    if results[-1].get("is_error") and getattr(block, "toolset_name", None) == "computer":
-                        halted = True
+                    if getattr(block, "toolset_name", None) == "computer":
+                        last_computer = (block.name, results[-1])
+                        if results[-1].get("is_error"):
+                            halted = True
+            self._attach_fresh_screenshot(last_computer)
 
             feedback = self._feedback()
             if not results and not feedback:
@@ -240,6 +248,24 @@ class ApiAgent:
 
         self.ui.say(f"I stopped after {self.cfg.max_steps} steps. Tell me how to continue.")
         return "step-limit"
+
+    def _attach_fresh_screenshot(self, last) -> None:
+        """If a batch ended with an action rather than a look, attach the new screen to its result.
+        Saves a full round trip: Claude sees the outcome without asking for a screenshot."""
+        if not last or self.stop.is_set():
+            return
+        name, result = last
+        if name in ("screenshot", "zoom") or result.get("is_error") or self.cfg.mode == "guide":
+            return
+        time.sleep(0.35)  # let the UI settle
+        try:
+            img, _ = self.screen.screenshot()
+        except Exception:
+            return
+        content = result.get("content")
+        if isinstance(content, list):
+            content.append({"type": "text", "text": "Screen after this batch:"})
+            content.append(image_block(img))
 
     def _feedback(self) -> str:
         fn = getattr(self.ui, "pending_feedback", None)
@@ -265,8 +291,7 @@ class ApiAgent:
                 log.exception("action failed")
                 return {**base, "is_error": True, "content": f"{type(e).__name__}: {e}"}
             if kind == "image":
-                return {**base, "content": [{"type": "image", "source": {
-                    "type": "base64", "media_type": "image/png", "data": png_b64(value)}}]}
+                return {**base, "content": [image_block(value)]}
             return {**base, "content": [{"type": "text", "text": value}]}
 
         base = {"type": "tool_result", "tool_use_id": tid}

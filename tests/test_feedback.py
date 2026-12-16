@@ -41,3 +41,16 @@ def test_mid_task_correction_reaches_claude(tmp_path, monkeypatch):
     last_user = sent[1][-1]["content"]
     assert last_user[0]["type"] == "tool_result"
     assert last_user[-1]["type"] == "text" and "other file" in last_user[-1]["text"]
+
+
+def test_screenshot_attached_after_action_batch(tmp_path, monkeypatch):
+    a, ui = make_agent(tmp_path, monkeypatch)
+    a.screen.screenshot = lambda: (Image.new("RGB", (20, 20)), ScreenMap(0, 0, 20, 20, 20, 20))
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    result = {"type": "tool_result", "content": [{"type": "text", "text": "OK"}]}
+    a._attach_fresh_screenshot(("left_click", result))
+    assert result["content"][-1]["type"] == "image"
+    assert result["content"][-1]["source"]["media_type"] == "image/jpeg"
+    shot = {"type": "tool_result", "content": [{"type": "image"}]}
+    a._attach_fresh_screenshot(("screenshot", shot))
+    assert len(shot["content"]) == 1

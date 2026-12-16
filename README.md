@@ -27,6 +27,14 @@ Inspired by [Freefall](https://github.com/walidboulanouar/freefall) by Walid Bou
 - **Spoken replies** (optional) with the built-in Windows voice.
 - **Stop anytime:** press **Esc twice**, click **Stop**, say "stop", or slam the mouse into a screen corner.
 
+## Speed
+
+- **Speed preset** (Settings): `fast` uses Claude Haiku 5.5 at low effort, `balanced` uses Claude Sonnet 5.5 at low effort, `best` (default) uses Claude Opus 5.5 at medium effort, and `custom` uses the model and effort you pick. The submittal planner always uses the best model.
+- **Opus fast output** (optional): Claude Opus 5.5 answers up to about 2.5 times faster, at twice the price per token.
+- **Fewer waits:** screenshots go as JPEG (several times smaller than PNG), and when a batch of actions doesn't end with a look at the screen, Skyfall attaches a fresh screenshot to the last result itself, saving a full round trip per step. Prompt caching keeps repeated instructions cheap and quick.
+- **Voice:** Skyfall stops listening by itself when you pause, and with Whisper it shows what it hears while you're still talking.
+- **Instant commands** ("scroll down", "next tab", "undo") never wait for a model.
+
 ## Projects and submittals
 
 - **Projects:** pick or create a project in the bar ("+ New project..."). Click **📁 Open** to add reference documents (specs, product data, drawings), write notes ("GC is Acme, architect is Lee & Co., sign emails as Mystic"), or import attachments from the emails selected in classic Outlook. Skyfall tells Claude which project is active and lists its documents; Claude can read them while it works, and asks when it isn't sure which project a request belongs to.
@@ -150,7 +158,7 @@ skyfall/gate.py           safety gate (UI Automation draft-first check)
 
 ## Status
 
-v0.6.0. The agent loops (Claude API, Claude Code, Ollama), safety gate and helpers are unit tested, the API loop was checked against a simulated Claude API, and every build of both exe files is self-tested on a Windows machine by GitHub Actions. Capture, clicking, speech and the local-model loop still need hands-on testing on real Windows 10 and 11 PCs. Please file what you find.
+v0.7.0. The agent loops (Claude API, Claude Code, Ollama), safety gate and helpers are unit tested, the API loop was checked against a simulated Claude API, and every build of both exe files is self-tested on a Windows machine by GitHub Actions. Capture, clicking, speech and the local-model loop still need hands-on testing on real Windows 10 and 11 PCs. Please file what you find.
 
 ## Credits and licenses
 

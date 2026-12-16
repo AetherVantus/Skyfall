@@ -28,7 +28,7 @@ def redact_action(inp: dict) -> dict:
 def clear_temp() -> None:
     d = data_dir()
     shutil.rmtree(d / "shots", ignore_errors=True)
-    for f in ("last_utterance.wav",):
+    for f in ("last_utterance.wav", "partial.wav"):
         try:
             (d / f).unlink()
         except OSError:

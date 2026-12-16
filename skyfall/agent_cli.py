@@ -100,8 +100,9 @@ class CliAgent:
         project = get_project(self.cfg.active_project)
         if project is not None and project.docs.exists():
             args += ["--add-dir", str(project.docs)]  # lets Claude Code read the project's documents
-        if self.cfg.model:
-            args += ["--model", self.cfg.model]
+        model, _ = self.cfg.effective_model()
+        if model:
+            args += ["--model", model]
         if self.session_id:
             args += ["--resume", self.session_id]
         flags = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW

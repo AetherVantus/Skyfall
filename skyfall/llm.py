@@ -37,12 +37,14 @@ def ask_json(cfg, system: str, user: str, schema: dict) -> dict:
 def _api(cfg, system, user, schema) -> dict:
     import anthropic
     client = anthropic.Anthropic(api_key=cfg.api_key) if cfg.api_key else anthropic.Anthropic()
+    # Planning documents is worth the best model, whatever the click-speed preset is.
+    model, effort = ("claude-opus-5-5", "medium") if cfg.speed != "custom" else (cfg.model, cfg.effort)
     with client.messages.stream(
-        model=cfg.model,
+        model=model,
         max_tokens=32000,
         system=system,
         messages=[{"role": "user", "content": user}],
-        output_config={"effort": cfg.effort, "format": {"type": "json_schema", "schema": schema}},
+        output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
     ) as stream:
         msg = stream.get_final_message()
     if msg.stop_reason == "refusal":

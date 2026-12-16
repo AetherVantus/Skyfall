@@ -189,8 +189,15 @@ def test_request_kwargs_shape(tmp_path, monkeypatch):
     assert kw["thinking"] == {"type": "adaptive", "display": "updates"}
     assert kw["fallbacks"] == "default"
     assert "server-side-fallback-2026-07-01" in kw["betas"]
-    a.cfg.model = "claude-haiku-5-5"
-    assert "fallbacks" not in a._request_kwargs([])
+    a.cfg.speed = "fast"
+    kw = a._request_kwargs([])
+    assert kw["model"] == "claude-haiku-5-5" and kw["output_config"] == {"effort": "low"}
+    assert "fallbacks" not in kw and "speed" not in kw
+    a.cfg.speed, a.cfg.opus_fast_mode = "best", True
+    assert a._request_kwargs([])["speed"] == "fast"
+    a.cfg.speed, a.cfg.model, a.cfg.effort = "custom", "claude-sonnet-5-5", "high"
+    kw = a._request_kwargs([])
+    assert kw["model"] == "claude-sonnet-5-5" and "speed" not in kw
     json.dumps(kw["tools"])
 
 

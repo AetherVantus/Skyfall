@@ -165,6 +165,14 @@ def pick_monitor(monitors: list, choice: str, cursor=None) -> dict:
     return screens[0]
 
 
+def image_block(img, quality: int = 80) -> dict:
+    """JPEG is several times smaller than PNG for screenshots, so uploads are faster."""
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, format="JPEG", quality=quality, optimize=False)
+    return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                        "data": base64.b64encode(buf.getvalue()).decode()}}
+
+
 def png_b64(img) -> str:
     buf = io.BytesIO()
     img.save(buf, format="PNG")

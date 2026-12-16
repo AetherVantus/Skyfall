@@ -32,3 +32,18 @@ def test_resolve_model():
     assert resolve_model("custom", "llava:13b", hw) == "llava:13b"
     assert recommend_whisper(hw) == "tiny.en"
     assert recommend_whisper(Hardware(32, False, False, 16)) == "base.en"
+
+
+def test_silence_detector():
+    from skyfall.voice import SilenceDetector, rms
+    import array
+    assert rms(array.array("h", [1000] * 400).tobytes()) == 1000
+    d = SilenceDetector(hang=1.0)
+    step = 0.1
+    assert not any(d.feed(100, step) for _ in range(3))      # noise learning
+    assert not any(d.feed(100, step) for _ in range(20))     # quiet before speaking never stops
+    assert not any(d.feed(3000, step) for _ in range(10))    # talking
+    stops = [d.feed(120, step) for _ in range(11)]
+    assert stops[-1] and not stops[5]
+    d2 = SilenceDetector(max_seconds=2)
+    assert any(d2.feed(3000, step) for _ in range(25))       # hard limit
