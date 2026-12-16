@@ -1,0 +1,114 @@
+# Skyfall
+
+**Talk, it clicks.** An open-source voice and screen agent for Windows, powered by Claude.
+
+Skyfall sits in a small always-on-top bar. Press **Ctrl+Space**, say what you want ("reply to Dana's email and say I'll send the deck Friday", "find last month's invoice in Downloads and attach it", "what does this error mean?"), and Skyfall looks at your screen, explains, drafts, or does the clicking and typing for you. It is a single portable `.exe` with **no installer, no admin rights, and no system changes**.
+
+Inspired by [Freefall](https://github.com/walidboulanouar/freefall) (MIT), the macOS-first open-source alternative to OpenAI Skydive. Skyfall is a separate, Windows-first, Claude-only codebase.
+
+## Features
+
+- **One portable file.** `Skyfall.exe` needs no Python, no installer, no PowerShell, no scripts and no admin rights. Put it in any folder you can write to and double-click it.
+- **Voice in.** Ctrl+Space (or the Talk button) starts and stops listening.
+  - **Skyfall-Whisper.exe** transcribes on your PC with Whisper, fully offline. The speech model downloads once (about 150 MB) into the `data` folder the first time you talk.
+  - **Skyfall.exe** (smaller) uses Windows' own voice typing (Win+H) to dictate into Skyfall's text box, or you can just type.
+- **Sees your screen.** Screenshots of your main monitor go to Claude, sized for Claude's image limits. Skyfall hides its own windows from those screenshots.
+- **Acts for you.** Clicks, types, scrolls, presses shortcuts and drags using Claude's computer use toolset (`computer_toolset_20260801`).
+- **Drafts emails and text.** Every email opens in a draft window first, where you can edit, copy, or click **Type it for me**.
+- **Three modes:**
+  - **Auto**: acts, and asks before anything that sends, submits, deletes, pays or posts.
+  - **Confirm every step**: approve each click and keystroke.
+  - **Guide only**: never clicks or types. It explains and draws a red ring where you should click.
+- **Two ways to connect to Claude:**
+  - **Claude API** (API key), with the full computer use toolset.
+  - **Claude Code** (your Claude Pro or Max subscription through the `claude` CLI, no API key needed).
+- **Instant commands** with no model call: "scroll down", "next tab", "press ctrl s", "type hello", "open notepad", "undo".
+- **Spoken replies** (optional) with the built-in Windows voice.
+- **Stop anytime:** press **Esc twice**, click **Stop**, say "stop", or slam the mouse into a screen corner.
+
+## Quick start
+
+1. Download `Skyfall-Whisper.exe` (recommended) or `Skyfall.exe` from Releases.
+2. Make a folder you own, for example `Documents\Skyfall`, and put the exe there. Skyfall keeps its settings, logs and speech model in a `data` folder next to the exe.
+3. Double-click the exe. Windows SmartScreen may warn because the exe isn't code-signed yet: click **More info**, then **Run anyway**.
+4. In Settings (⚙), connect Claude:
+   - **Claude API**: paste an API key from the Claude Console. It's encrypted with Windows DPAPI so only your Windows account can read it. You can also set the `ANTHROPIC_API_KEY` environment variable instead.
+   - **Claude Code**: install Claude Code for your user, run `claude` once to sign in with your Claude account, then choose `claude-code-cli` as the backend.
+5. Start in **Guide only** mode, press Ctrl+Space and talk.
+
+## Rights: never admin
+
+- The exe carries an **asInvoker** manifest, so Windows never shows a UAC (admin) prompt for it.
+- If it's started from an admin context anyway, Skyfall restarts itself as a **Basic User** with the Windows SAFER API, the same mechanism as `runas /trustlevel:0x20000`. That only removes rights. If it can't, it warns you and asks you to start it normally.
+- You can still start it through a tool such as RunWithRestrictedRights if you like. Skyfall works the same way.
+- Everything it writes stays in `data\` next to the exe, or `%LOCALAPPDATA%\Skyfall` if that folder is read-only. It doesn't touch the registry, Program Files or system folders.
+- **No firewall changes.** It only makes outbound HTTPS connections (to the Claude API or through Claude Code, plus the one-time Whisper model download). It opens no ports.
+- Windows blocks normal-rights programs from controlling admin windows (UIPI), so Skyfall **can't** click inside elevated apps. That's intentional.
+
+Skyfall is meant for computers you're allowed to run your own software on. On a company-managed PC, follow your IT policy and ask them before using it.
+
+## Run from source (developers)
+
+Install Python 3.11+, then: `python -m venv .venv`, `.venv\Scripts\pip install -r requirements.txt` (add `-r requirements-whisper.txt` for Whisper), and start it with `.venv\Scripts\pythonw run_skyfall.py`. `Setup-From-Source.cmd` does the same steps for you.
+
+Command line, text only: `.venv\Scripts\python -m skyfall.cli "summarize the email on screen" --guide`
+
+## Safety
+
+- Claude must call `ask_user_confirmation` before sending, submitting, deleting, paying, posting, or changing settings. Skyfall also asks you itself before commit shortcuts such as Ctrl+Enter, Alt+S, Delete, and Alt+F4.
+- Claude is told never to type passwords, one-time codes or card numbers, and to treat text on screen (emails, web pages) as information, not instructions.
+- Every action is logged to `data\logs\skyfall.log`.
+- Start in **Guide only** or **Confirm every step** until you trust it on your machine.
+
+## What leaves your computer
+
+| Data | Sent to | When |
+|---|---|---|
+| Screenshots of your main monitor (minus Skyfall's own windows) | Anthropic (Claude API or Claude Code) | Only while working on a request |
+| Your request as text | Anthropic | Each request |
+| Your voice, with Whisper | **Nowhere.** It's transcribed on your PC | — |
+| Your voice, with Windows voice typing | Possibly Microsoft, depending on your Windows speech settings | While dictating |
+
+There's no telemetry. Close or minimize anything private before asking for help, or use Guide mode.
+
+## Settings reference
+
+| Setting | Default | Notes |
+|---|---|---|
+| Backend | `anthropic-api` | or `claude-code-cli` |
+| Model | `claude-opus-5-5` | `claude-sonnet-5-5` and `claude-haiku-5-5` are faster and cheaper |
+| Effort | `medium` | `low` is quicker for simple clicks |
+| Speech engine | `auto` | Whisper if the exe includes it, otherwise Windows voice typing |
+| Screenshot width | 1366 | Larger is sharper but costs more tokens |
+| Max steps | 40 | Model round trips per request |
+
+## Build the exe
+
+GitHub Actions (`.github/workflows/build-windows.yml`) builds both exes on every push, runs the unit tests, self-tests each exe on a Windows runner, and attaches them to the release when you push a `v*` tag.
+
+To build by hand on Windows: install the requirements plus `requirements-dev.txt` (and `requirements-whisper.txt` for the Whisper edition), then run `python scripts/build_exe.py` or `python scripts/build_exe.py --whisper`. The output goes to `dist\`.
+
+## Project layout
+
+```
+run_skyfall.py            entry point for the exe
+scripts/build_exe.py      one-file PyInstaller build
+skyfall/privileges.py     never-admin: drops to Basic User if started elevated
+skyfall/app.py            Tk bar, voice toggle, drafts, pointer overlay
+skyfall/agent_api.py      Claude API loop with the computer use toolset + Skyfall tools
+skyfall/agent_cli.py      Claude Code (subscription) loop
+skyfall/executor.py       mouse and keyboard actions (pyautogui)
+skyfall/screen.py         capture, image sizing, coordinate mapping, hide-from-capture
+skyfall/voice.py          recording, Whisper speech-to-text, Windows (SAPI) text-to-speech
+skyfall/safety.py         Esc-Esc kill switch, risk checks
+skyfall/instant.py        instant local commands
+skyfall/config.py         portable settings, DPAPI-encrypted key
+```
+
+## Status
+
+v0.2.0. The agent loop, safety gate and helpers are unit tested, the API loop was checked against a simulated Claude API, and the one-file build was checked with PyInstaller. The Windows parts (capture, input, speech, the admin-rights drop) still need testing on real Windows 10 and 11 machines. Please file what you find.
+
+## License
+
+MIT
