@@ -118,7 +118,7 @@ class SkyfallApp:
         tk.Button(top, text="⚙", command=self.open_settings, bg=BG, fg=FG, relief="flat",
                   activebackground="#20232c", font=("Segoe UI", 11)).pack(side="right", padx=4)
 
-        self.status_var = tk.StringVar(value="Ready. Press Ctrl+Space to talk, or type below. Esc Esc stops.")
+        self.status_var = tk.StringVar(value="Ready. Press the talk hotkey (Ctrl+Space) to talk, or type below. Esc Esc stops.")
         tk.Label(self.root, textvariable=self.status_var, fg=MUTED, bg=BG, anchor="w", justify="left",
                  wraplength=410, font=("Segoe UI", 9)).pack(fill="x", padx=10)
 
@@ -185,13 +185,14 @@ class SkyfallApp:
 
     # ------------------------------------------------------------ voice --
     def _start_hotkey(self) -> None:
+        from skyfall.winkeys import GlobalHotkey
         try:
-            from pynput import keyboard
-            self._hotkeys = keyboard.GlobalHotKeys({self.cfg.hotkey: lambda: self.q.put((self.toggle_talk, ()))})
-            self._hotkeys.daemon = True
+            self._hotkeys = GlobalHotkey(self.cfg.hotkey, lambda: self.q.put((self.toggle_talk, ())))
             self._hotkeys.start()
-        except Exception:
-            log.exception("hotkey unavailable")
+            if sys.platform == "win32" and not self._hotkeys.ok:
+                self.set_status(f"The talk hotkey {self.cfg.hotkey} is taken by another app. Change it in Settings.")
+        except ValueError as e:
+            self.set_status(str(e))
 
     def toggle_talk(self) -> None:
         from skyfall.voice import resolve_engine
@@ -403,8 +404,8 @@ class SkyfallApp:
 def selftest(out_path: str) -> int:
     """Used by the build pipeline: import every runtime dependency inside the frozen exe."""
     results = []
-    for mod in ("anthropic", "mss", "PIL.Image", "pyautogui", "pyperclip", "pynput.keyboard",
-                "sounddevice", "comtypes.client", "tkinter", "skyfall.agent_api", "skyfall.agent_cli"):
+    for mod in ("anthropic", "mss", "PIL.Image", "pyautogui", "pyperclip", "sounddevice", "comtypes.client", "tkinter", "skyfall.agent_api", "skyfall.agent_cli",
+                "skyfall.winkeys"):
         try:
             __import__(mod)
             results.append(f"ok {mod}")

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import re
 import threading
-import time
 
 RISKY_WORDS = re.compile(
     r"\b(send|submit|delete|remove|erase|purchase|buy|pay|payment|checkout|order|transfer|wire|"
@@ -36,35 +35,17 @@ class StopFlag:
 
 
 class KillSwitch:
-    """Global Esc-Esc within 1 second stops the agent. Uses a per-user keyboard hook (no admin)."""
+    """Esc pressed twice within 1 second stops the agent (Win32 key polling, no admin, no hook library)."""
 
     def __init__(self, on_kill) -> None:
-        self.on_kill = on_kill
-        self._last = 0.0
-        self._listener = None
+        from skyfall.winkeys import EscEscWatcher
+        self._w = EscEscWatcher(on_kill)
 
     def start(self) -> None:
-        try:
-            from pynput import keyboard
-        except Exception:
-            return
-
-        def on_press(key):
-            if key == keyboard.Key.esc:
-                now = time.monotonic()
-                if now - self._last < 1.0:
-                    self._last = 0.0
-                    self.on_kill()
-                else:
-                    self._last = now
-
-        self._listener = keyboard.Listener(on_press=on_press)
-        self._listener.daemon = True
-        self._listener.start()
+        self._w.start()
 
     def stop(self) -> None:
-        if self._listener:
-            self._listener.stop()
+        self._w.stop()
 
 
 def looks_risky_text(text: str) -> bool:

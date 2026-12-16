@@ -43,7 +43,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Skyfall-${{ matrix.edition }}
-          path: dist/*.exe
+          path: |
+            dist/*.exe
+            THIRD_PARTY_LICENSES.txt
       - name: Attach to release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -51,4 +53,5 @@ jobs:
         shell: bash
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Skyfall $GITHUB_REF_NAME" --generate-notes || true
-          gh release upload "$GITHUB_REF_NAME" dist/*.exe --clobber
+          cp THIRD_PARTY_LICENSES.txt "dist/THIRD_PARTY_LICENSES-${{ matrix.edition }}.txt"
+          gh release upload "$GITHUB_REF_NAME" dist/*.exe "dist/THIRD_PARTY_LICENSES-${{ matrix.edition }}.txt" --clobber

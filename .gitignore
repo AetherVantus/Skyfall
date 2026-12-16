@@ -6,3 +6,4 @@ build/
 dist/
 data/
 *.spec
+THIRD_PARTY_LICENSES.txt

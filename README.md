@@ -4,7 +4,7 @@
 
 Skyfall sits in a small always-on-top bar. Press **Ctrl+Space**, say what you want ("reply to Dana's email and say I'll send the deck Friday", "find last month's invoice in Downloads and attach it", "what does this error mean?"), and Skyfall looks at your screen, explains, drafts, or does the clicking and typing for you. It is a single portable `.exe` with **no installer, no admin rights, and no system changes**.
 
-Inspired by [Freefall](https://github.com/walidboulanouar/freefall) (MIT), the macOS-first open-source alternative to OpenAI Skydive. Skyfall is a separate, Windows-first, Claude-only codebase.
+Inspired by [Freefall](https://github.com/walidboulanouar/freefall) by Walid Boulanouar and contributors (MIT), the macOS-first open-source alternative to OpenAI Skydive. Skyfall is a separate, Windows-first, Claude-only codebase written from scratch. See [Credits and licenses](#credits-and-licenses).
 
 ## Features
 
@@ -109,6 +109,13 @@ skyfall/config.py         portable settings, DPAPI-encrypted key
 
 v0.2.0. The agent loop, safety gate and helpers are unit tested, the API loop was checked against a simulated Claude API, and the one-file build was checked with PyInstaller. The Windows parts (capture, input, speech, the admin-rights drop) still need testing on real Windows 10 and 11 machines. Please file what you find.
 
-## License
+## Credits and licenses
 
-MIT
+Skyfall is open source under the [MIT License](LICENSE). You can use, change and share it, including commercially, as long as you keep the copyright and license notice.
+
+- **Freefall** (MIT) by Walid Boulanouar and the Freefall contributors inspired Skyfall's design. No Freefall code is included.
+- **Anthropic**'s computer use and image sizing documentation; `resized_size` in `skyfall/screen.py` is adapted from it.
+- Every bundled open-source library is listed with its license in [NOTICE.md](NOTICE.md). The build generates `THIRD_PARTY_LICENSES.txt` with the full license texts. It's shipped inside the exe (Settings > Licenses and credits) and published next to each release download.
+- The standard `Skyfall.exe` contains only permissive (MIT, BSD, Apache-2.0, PSF) code plus the PyInstaller bootloader, whose license exception allows this. The Whisper edition also contains FFmpeg (LGPL-3.0-or-later) through PyAV; see NOTICE.md for how that's handled.
+
+Claude is a trademark of Anthropic, and OpenAI and Skydive are trademarks of OpenAI. Skyfall is independent and isn't affiliated with either.

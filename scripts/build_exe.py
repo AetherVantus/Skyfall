@@ -21,13 +21,20 @@ def main() -> int:
     args = [
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile", "--windowed",
         "--name", name,
-        "--hidden-import=pynput.keyboard._win32", "--hidden-import=pynput.mouse._win32",
+        # MouseInfo (GPL-3.0) is an optional PyAutoGUI extra that Skyfall never uses; keep it out of the exe.
+        "--exclude-module=mouseinfo",
         "--collect-submodules=comtypes", "--collect-data=sounddevice", "--collect-binaries=sounddevice",
         "--exclude-module=faster_whisper" if not a.whisper else "--collect-all=faster_whisper",
     ]
     if a.whisper:
         args += ["--collect-all=ctranslate2", "--collect-binaries=onnxruntime", "--collect-all=av",
                  "--collect-data=tokenizers"]
+    # Licenses and notices travel inside the exe (Settings > Licenses shows them).
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "gen_licenses.py")] + (["--whisper"] if a.whisper else []),
+                   check=True, cwd=ROOT)
+    sep = ";" if sys.platform == "win32" else ":"
+    for f in ("LICENSE", "NOTICE.md", "THIRD_PARTY_LICENSES.txt"):
+        args.append(f"--add-data={ROOT / f}{sep}.")
     args.append(str(ROOT / "run_skyfall.py"))
     subprocess.run(args, check=True, cwd=ROOT)
     print(f"Built {ROOT / 'dist' / (name + '.exe')}")

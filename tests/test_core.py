@@ -1,6 +1,8 @@
 import json
 from types import SimpleNamespace
 
+import pytest
+
 
 from skyfall import instant
 from skyfall.agent_api import ApiAgent, toolset_entry, HALT_TEXT
@@ -194,3 +196,12 @@ def test_old_engine_name_migrates(tmp_path, monkeypatch):
     monkeypatch.setenv("SKYFALL_DATA", str(tmp_path))
     (tmp_path / "settings.json").write_text('{"stt_engine": "windows"}')
     assert Config.load().stt_engine == "auto"
+
+
+def test_parse_hotkey():
+    from skyfall.winkeys import parse_hotkey, MOD_CONTROL, MOD_ALT, VK_SPACE
+    assert parse_hotkey("<ctrl>+<space>") == (MOD_CONTROL, VK_SPACE)
+    assert parse_hotkey("ctrl+alt+k") == (MOD_CONTROL | MOD_ALT, ord("K"))
+    assert parse_hotkey("f9") == (0, 0x78)
+    with pytest.raises(ValueError):
+        parse_hotkey("ctrl+")

@@ -75,9 +75,31 @@ class SettingsDialog:
         tk.Label(w, text=f"Data folder: {data_dir()}", bg=BG, fg="#8a90a0", font=("Segoe UI", 8),
                  wraplength=420, justify="left").grid(row=row, column=0, columnspan=2, sticky="w", padx=10, pady=4)
         row += 1
+        tk.Button(w, text="Licenses and credits", command=self.show_licenses).grid(row=row, column=0, sticky="w",
+                                                                                    padx=10, pady=10)
         tk.Button(w, text="Save", command=self.save, width=12).grid(row=row, column=1, sticky="e", padx=10, pady=10)
         if protect:
             w.after(200, lambda: protect(w))
+
+    def show_licenses(self):
+        import sys
+        from pathlib import Path
+        from skyfall.config import app_dir
+        base = Path(getattr(sys, "_MEIPASS", app_dir()))
+        chunks = []
+        for name in ("LICENSE", "NOTICE.md", "THIRD_PARTY_LICENSES.txt"):
+            p = base / name
+            if p.exists():
+                chunks.append(p.read_text(encoding="utf-8", errors="replace"))
+        text = ("\n\n" + "=" * 70 + "\n\n").join(chunks) or "License files not found in this build."
+        win = tk.Toplevel(self.win)
+        win.title("Skyfall: licenses and credits")
+        win.geometry("720x560")
+        win.attributes("-topmost", True)
+        box = tk.Text(win, wrap="word", font=("Consolas", 9))
+        box.insert("1.0", text)
+        box.configure(state="disabled")
+        box.pack(fill="both", expand=True)
 
     def save(self):
         c = self.cfg
