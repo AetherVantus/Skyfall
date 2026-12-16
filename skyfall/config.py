@@ -134,6 +134,7 @@ class Config:
     server_fallbacks: bool = True       # retry on a fallback model if a request is declined
     hide_from_capture: bool = True      # keep Skyfall's own windows out of screenshots
     always_on_top: bool = True
+    active_project: str = ""            # project slug; "" = none
     user_notes: str = ""                # free text added to the system prompt ("I use Outlook", "sign emails Mystic")
     extra: dict = field(default_factory=dict)
 

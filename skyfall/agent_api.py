@@ -63,6 +63,21 @@ CUSTOM_TOOLS = [
         "strict": True,
     },
     {
+        "name": "read_project_file",
+        "description": "Read the text of a reference document in the active project (PDF or text). "
+                       "Use the exact file name from the project's document list.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string"},
+                "first_page": {"type": "integer", "description": "1-based; 1 for the start"},
+            },
+            "required": ["name", "first_page"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
+    {
         "name": "point_at",
         "description": "Highlight a spot on the user's screen (in screenshot pixels) with a label, "
                        "to show them where to click. Mainly for guide mode.",
@@ -79,6 +94,31 @@ CUSTOM_TOOLS = [
         "strict": True,
     },
 ]
+
+
+def read_project_file(cfg, name: str, first_page: int = 1, chunk_pages: int = 20) -> str:
+    from skyfall.projects import get_project, read_text
+    project = get_project(cfg.active_project)
+    if project is None:
+        return "No project is active. Ask the user which project to use."
+    path = project.find_file(name)
+    if path is None:
+        return f"No file named {name!r} in project {project.name}."
+    if path.suffix.lower() == ".pdf":
+        from pypdf import PdfReader
+        try:
+            reader = PdfReader(str(path))
+        except Exception as e:
+            return f"Couldn't open {path.name}: {type(e).__name__}"
+        start = max(1, first_page)
+        end = min(len(reader.pages), start + chunk_pages - 1)
+        parts = [f"{path.name}: pages {start}-{end} of {len(reader.pages)}"]
+        for i in range(start - 1, end):
+            parts.append(f"[page {i + 1}]\n{reader.pages[i].extract_text() or ''}")
+        if end < len(reader.pages):
+            parts.append(f"(More pages: call again with first_page={end + 1}.)")
+        return "\n".join(parts)[:60000]
+    return read_text(path, max_chars=60000)
 
 
 def toolset_entry(mode: str) -> dict:
@@ -99,6 +139,8 @@ class ApiAgent:
                                  log=lambda *a: log.info("%s", a))
         self.gate = Gate(cfg, ui, self.screen, cursor=lambda: tuple(self.executor.pg.position()))
         self._client = None
+        from skyfall.prompts import project_context
+        self._system = system_prompt(cfg.mode, cfg.user_notes, project_context(cfg))  # fixed per request: cacheable
 
     @property
     def client(self):
@@ -115,7 +157,7 @@ class ApiAgent:
         kwargs = dict(
             model=self.cfg.model,
             max_tokens=32000,
-            system=system_prompt(self.cfg.mode, self.cfg.user_notes),
+            system=self._system,
             thinking={"type": "adaptive", "display": "updates"},
             output_config={"effort": self.cfg.effort},
             tools=[toolset_entry(self.cfg.mode), *CUSTOM_TOOLS],
@@ -239,6 +281,9 @@ class ApiAgent:
             if ok:
                 self.gate.note_approval()
             return {**base, "content": "approved" if ok else "declined"}
+        if name == "read_project_file":
+            return {**base, "content": read_project_file(self.cfg, str(inp.get("name", "")),
+                                                         int(inp.get("first_page", 1) or 1))}
         if name == "point_at":
             m = self.screen.map
             if m is None:

@@ -92,8 +92,14 @@ class CliAgent:
         if not exe:
             raise RuntimeError("Claude Code is not installed or not on PATH. Install it per-user, then run "
                                "`claude` once to sign in, or switch Settings to the Claude API backend.")
+        from skyfall.prompts import project_context
         args = [exe, "-p", "--output-format", "json", "--allowedTools", "Read",
-                "--append-system-prompt", system_prompt(self.cfg.mode, self.cfg.user_notes) + PROTOCOL]
+                "--append-system-prompt",
+                system_prompt(self.cfg.mode, self.cfg.user_notes, project_context(self.cfg)) + PROTOCOL]
+        from skyfall.projects import get_project
+        project = get_project(self.cfg.active_project)
+        if project is not None and project.docs.exists():
+            args += ["--add-dir", str(project.docs)]  # lets Claude Code read the project's documents
         if self.cfg.model:
             args += ["--model", self.cfg.model]
         if self.session_id:

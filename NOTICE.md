@@ -31,7 +31,9 @@ exe (Settings > Licenses) and next to each release download.
 | PyAutoGUI, PyScreeze, PyTweening, PyMsgBox, PyGetWindow, PyRect | BSD-3-Clause / MIT | mouse and keyboard input |
 | pyperclip | BSD-3-Clause | clipboard |
 | sounddevice + PortAudio | MIT | microphone |
-| comtypes | MIT | Windows voice (SAPI) |
+| comtypes | MIT | Windows voice (SAPI), UI Automation, Outlook import |
+| pypdf | BSD-3-Clause | reading and assembling PDFs |
+| ReportLab | BSD-3-Clause | cover, index and divider pages |
 | PyInstaller bootloader | GPL-2.0 with bootloader exception | packaging the exe (the exception allows distributing any program) |
 
 Whisper edition only:

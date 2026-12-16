@@ -122,7 +122,7 @@ class SkyfallApp:
         self.root = tk.Tk()
         self.root.title(f"{APP_NAME}")
         self.root.configure(bg=BG)
-        self.root.geometry("440x330+40+40")
+        self.root.geometry("460x360+40+40")
         self.root.minsize(360, 220)
         self.root.attributes("-topmost", self.cfg.always_on_top)
         self._build()
@@ -143,6 +143,8 @@ class SkyfallApp:
         except tk.TclError:
             pass
         style.configure("TCombobox", fieldbackground="#20232c", background="#20232c", foreground=FG)
+        style.map("TCombobox", fieldbackground=[("readonly", "#20232c")], foreground=[("readonly", FG)],
+                  selectbackground=[("readonly", "#20232c")], selectforeground=[("readonly", FG)])
 
         top = tk.Frame(self.root, bg=BG)
         top.pack(fill="x", padx=10, pady=(8, 4))
@@ -153,6 +155,17 @@ class SkyfallApp:
         mode.bind("<<ComboboxSelected>>", self._mode_changed)
         tk.Button(top, text="⚙", command=self.open_settings, bg=BG, fg=FG, relief="flat",
                   activebackground="#20232c", font=("Segoe UI", 11)).pack(side="right", padx=4)
+
+        prow = tk.Frame(self.root, bg=BG)
+        prow.pack(fill="x", padx=10, pady=(0, 4))
+        tk.Label(prow, text="Project:", fg=MUTED, bg=BG, font=("Segoe UI", 9)).pack(side="left")
+        self.project_var = tk.StringVar()
+        self.project_box = ttk.Combobox(prow, textvariable=self.project_var, state="readonly", width=30)
+        self.project_box.pack(side="left", padx=4)
+        self.project_box.bind("<<ComboboxSelected>>", self._project_changed)
+        tk.Button(prow, text="📁 Open", command=self.open_project, bg=BG, fg=FG, relief="flat",
+                  activebackground="#20232c", font=("Segoe UI", 9)).pack(side="left")
+        self._refresh_projects()
 
         self.status_var = tk.StringVar(value="Ready. Press the talk hotkey (Ctrl+Space) to talk, or type below. Esc Esc stops.")
         tk.Label(self.root, textvariable=self.status_var, fg=MUTED, bg=BG, anchor="w", justify="left",
@@ -213,6 +226,38 @@ class SkyfallApp:
         self.log_box.insert("end", text.strip() + "\n\n")
         self.log_box.see("end")
         self.log_box.configure(state="disabled")
+
+    NO_PROJECT, NEW_PROJECT = "(no project)", "+ New project..."
+
+    def _refresh_projects(self) -> None:
+        from skyfall.projects import get_project, list_projects
+        self._projects = list_projects()
+        self.project_box["values"] = [self.NO_PROJECT] + [p.name for p in self._projects] + [self.NEW_PROJECT]
+        active = get_project(self.cfg.active_project)
+        self.project_var.set(active.name if active else self.NO_PROJECT)
+
+    def _project_changed(self, _event=None) -> None:
+        from skyfall.project_ui import new_project_dialog
+        choice = self.project_var.get()
+        if choice == self.NEW_PROJECT:
+            slug = new_project_dialog(self)
+            if slug:
+                self.cfg.active_project = slug
+        elif choice == self.NO_PROJECT:
+            self.cfg.active_project = ""
+        else:
+            match = next((p for p in self._projects if p.name == choice), None)
+            self.cfg.active_project = match.slug if match else ""
+        self.cfg.save()
+        self._refresh_projects()
+        self.set_status(f"Project: {self.project_var.get()}")
+
+    def open_project(self) -> None:
+        from skyfall.project_ui import ProjectWindow
+        if not self.cfg.active_project:
+            self.set_status("Choose or create a project first.")
+            return
+        ProjectWindow(self, self.cfg.active_project)
 
     def _mode_changed(self, _event=None) -> None:
         label = self.mode_var.get()
@@ -452,7 +497,8 @@ def selftest(out_path: str) -> int:
     """Used by the build pipeline: import every runtime dependency inside the frozen exe."""
     results = []
     for mod in ("anthropic", "mss", "PIL.Image", "pyautogui", "pyperclip", "sounddevice", "comtypes.client", "tkinter", "skyfall.agent_api", "skyfall.agent_cli",
-                "skyfall.agent_ollama", "skyfall.winkeys"):
+                "skyfall.agent_ollama", "skyfall.winkeys",
+                "skyfall.submittal", "skyfall.project_ui", "pypdf", "reportlab.pdfgen.canvas"):
         try:
             __import__(mod)
             results.append(f"ok {mod}")

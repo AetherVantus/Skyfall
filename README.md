@@ -27,6 +27,12 @@ Inspired by [Freefall](https://github.com/walidboulanouar/freefall) by Walid Bou
 - **Spoken replies** (optional) with the built-in Windows voice.
 - **Stop anytime:** press **Esc twice**, click **Stop**, say "stop", or slam the mouse into a screen corner.
 
+## Projects and submittals
+
+- **Projects:** pick or create a project in the bar ("+ New project..."). Click **📁 Open** to add reference documents (specs, product data, drawings), write notes ("GC is Acme, architect is Lee & Co., sign emails as Mystic"), or import attachments from the emails selected in classic Outlook. Skyfall tells Claude which project is active and lists its documents; Claude can read them while it works, and asks when it isn't sure which project a request belongs to.
+- **Submittal builder:** in a project, click **Build submittal**, choose the specification section and the documents, and click **Plan**. Skyfall maps the documents (or page ranges) to the section's submittal requirements, lists what's missing, and asks questions where it's unsure. Then **Build draft PDF** makes one bound PDF: cover sheet with a reviewer's stamp box, index with page numbers, an optional divider page per item, the documents, bookmarks, and a "DRAFT - page n of N" footer. It's saved in the project's `submittals` folder and opened for your review. Skyfall never sends or uploads a submittal.
+- Outlook import works with classic Outlook (open, with emails selected). For the new Outlook or webmail, save attachments into the project folder (**Open folder**).
+
 ## Quick start
 
 1. Download `Skyfall-Whisper.exe` (recommended) or `Skyfall.exe` from Releases.
@@ -137,11 +143,14 @@ skyfall/voice.py          recording, Whisper speech-to-text, Windows (SAPI) text
 skyfall/safety.py         Esc-Esc kill switch, risk checks
 skyfall/instant.py        instant local commands
 skyfall/config.py         portable settings, DPAPI-encrypted key
+skyfall/projects.py       projects and reference documents
+skyfall/submittal.py      submittal planner and bound PDF builder
+skyfall/gate.py           safety gate (UI Automation draft-first check)
 ```
 
 ## Status
 
-v0.5.0. The agent loops (Claude API, Claude Code, Ollama), safety gate and helpers are unit tested, the API loop was checked against a simulated Claude API, and every build of both exe files is self-tested on a Windows machine by GitHub Actions. Capture, clicking, speech and the local-model loop still need hands-on testing on real Windows 10 and 11 PCs. Please file what you find.
+v0.6.0. The agent loops (Claude API, Claude Code, Ollama), safety gate and helpers are unit tested, the API loop was checked against a simulated Claude API, and every build of both exe files is self-tested on a Windows machine by GitHub Actions. Capture, clicking, speech and the local-model loop still need hands-on testing on real Windows 10 and 11 PCs. Please file what you find.
 
 ## Credits and licenses
 

@@ -72,9 +72,10 @@ class OllamaAgent(CliAgent):
 
     def _call(self, prompt: str) -> str:
         if not self.messages:
-            from skyfall.prompts import system_prompt
+            from skyfall.prompts import project_context, system_prompt
             self.messages.append({"role": "system",
-                                  "content": system_prompt(self.cfg.mode, self.cfg.user_notes) + PROTOCOL})
+                                  "content": system_prompt(self.cfg.mode, self.cfg.user_notes,
+                                                           project_context(self.cfg)) + PROTOCOL})
         # Keep only the newest screenshot in the history: small local context windows.
         for msg in self.messages:
             msg.pop("images", None)

@@ -38,7 +38,23 @@ and use point_at to show the user where to click. Use tell_user for your explana
 """
 
 
-def system_prompt(mode: str, user_notes: str = "") -> str:
+PROJECT_RULES = """
+Projects: the user keeps a separate project for each job, with reference documents (specifications,
+product data, drawings, emails). Use the active project's documents as reference. Quote them
+accurately and say which document you used. If you aren't sure which project or document a request
+is about, ask the user first instead of guessing.
+"""
+
+
+def project_context(cfg) -> str:
+    try:
+        from skyfall.projects import context_for, get_project, list_projects
+        return context_for(get_project(getattr(cfg, "active_project", "")), list_projects())
+    except Exception:
+        return ""
+
+
+def system_prompt(mode: str, user_notes: str = "", project: str = "") -> str:
     parts = [BASE]
     if mode == "guide":
         parts.append(GUIDE)
@@ -48,6 +64,9 @@ def system_prompt(mode: str, user_notes: str = "") -> str:
         user = "unknown"
     parts.append(f"\nEnvironment: {platform.system()} {platform.release()}, Windows user '{user}', "
                  f"today is {datetime.date.today():%A %d %B %Y}.")
+    parts.append(PROJECT_RULES)
+    if project:
+        parts.append(project)
     if user_notes.strip():
         parts.append("\nNotes from the user about themselves and their preferences:\n" + user_notes.strip())
     return "\n".join(parts)
