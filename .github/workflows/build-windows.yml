@@ -6,6 +6,8 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -47,12 +49,13 @@ jobs:
           path: |
             dist/*.exe
             THIRD_PARTY_LICENSES.txt
-      - name: Attach to release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Attach to release
+        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || github.ref_name }}
         shell: bash
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Skyfall $GITHUB_REF_NAME" --generate-notes || true
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Skyfall $TAG" --generate-notes || true
           cp THIRD_PARTY_LICENSES.txt "dist/THIRD_PARTY_LICENSES-${{ matrix.edition }}.txt"
-          gh release upload "$GITHUB_REF_NAME" dist/*.exe "dist/THIRD_PARTY_LICENSES-${{ matrix.edition }}.txt" --clobber
+          gh release upload "$TAG" dist/*.exe "dist/THIRD_PARTY_LICENSES-${{ matrix.edition }}.txt" --clobber
