@@ -83,7 +83,7 @@ def run_backend(cfg, ui, stop, history, text: str) -> str:
     if result == "error" and cfg.fallback_to_ollama and not stop.is_set():
         from skyfall.agent_ollama import ollama_available
         if ollama_available(cfg.ollama_url):
-            ui.say(f"Claude isn't available, so I'm using the local model ({cfg.ollama_model}) instead. "
+            ui.say(f"Claude isn't available, so I'm using the local model ({cfg.effective_ollama_model()}) instead. "
                    "It's less accurate, so I'll ask before each step.")
             return _run_ollama(cfg, ui, stop, history, text)
     return result
@@ -278,7 +278,7 @@ class SkyfallApp:
     def _transcribe(self, path) -> None:
         from skyfall.voice import transcribe
         try:
-            text = transcribe(path, self.cfg.stt_engine, self.cfg.whisper_model)
+            text = transcribe(path, self.cfg.stt_engine, self.cfg.effective_whisper_model())
         except Exception as e:
             self.q.put((self.set_status, (str(e),)))
             return
@@ -325,7 +325,7 @@ class SkyfallApp:
     def _run_instant(self, actions, bridge) -> None:
         from skyfall.executor import Executor
         from skyfall.screen import Screen
-        ex = Executor(Screen(self.cfg.screenshot_max_width), self.stop)
+        ex = Executor(Screen(self.cfg.screenshot_max_width, self.cfg.monitor), self.stop)
         for name, inp in actions:
             if name == "open":
                 if sys.platform == "win32":

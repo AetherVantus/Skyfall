@@ -13,11 +13,27 @@ class SettingsDialog:
     def __init__(self, parent, cfg, on_save, protect=None):
         self.cfg = cfg
         self.on_save = on_save
-        w = self.win = tk.Toplevel(parent)
-        w.title("Skyfall settings")
-        w.configure(bg=BG)
-        w.attributes("-topmost", True)
-        w.resizable(False, False)
+        top = self.win = tk.Toplevel(parent)
+        top.title("Skyfall settings")
+        top.configure(bg=BG)
+        top.attributes("-topmost", True)
+        # Scrollable form so it fits small laptop screens and high display scaling.
+        canvas = tk.Canvas(top, bg=BG, highlightthickness=0)
+        bar = tk.Scrollbar(top, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        w = tk.Frame(canvas, bg=BG)
+        canvas.create_window((0, 0), window=w, anchor="nw")
+
+        def fit(_e=None):
+            canvas.configure(scrollregion=canvas.bbox("all"))
+            sh = top.winfo_screenheight()
+            height = min(w.winfo_reqheight(), int(sh * 0.85))
+            canvas.configure(width=w.winfo_reqwidth(), height=height)
+
+        w.bind("<Configure>", fit)
+        top.bind("<MouseWheel>", lambda e: canvas.yview_scroll(int(-e.delta / 120), "units"))
         self.vars = {}
         row = 0
 
@@ -57,12 +73,21 @@ class SettingsDialog:
         combo("effort", "Effort (lower = faster)", EFFORTS)
         combo("mode", "Mode", MODES)
         entry("ollama_url", "Ollama address (local)")
-        entry("ollama_model", "Ollama vision model")
+        from skyfall.hardware import PRESET_NAMES, PRESETS, detect, recommend
+        hw = detect()
+        rec = recommend(hw)
+        label("This PC")
+        tk.Label(w, text=f"{hw.describe()}\nRecommended local model: {PRESETS[rec]['label']} ({PRESETS[rec]['model']})",
+                 bg=BG, fg="#8a90a0", font=("Segoe UI", 8), justify="left").grid(row=row, column=1, sticky="w", padx=10)
+        row += 1
+        combo("ollama_preset", "Local model size", PRESET_NAMES)
+        entry("ollama_model", "Custom Ollama model")
         combo("ollama_coordinates", "Ollama coordinates", ["auto", "pixels", "grid"])
         combo("ollama_mode", "Mode when using Ollama", MODES)
         check("fallback_to_ollama", "Use Ollama if Claude can't be reached")
         combo("stt_engine", "Speech engine", STT_ENGINES)
-        entry("whisper_model", "Whisper model (if whisper)")
+        combo("whisper_model", "Whisper model (if whisper)", ["auto", "tiny.en", "base.en", "small.en", "small"])
+        combo("monitor", "Screen to watch", ["primary", "mouse", "1", "2", "3"])
         entry("hotkey", "Talk hotkey (restart to apply)")
         entry("max_steps", "Max steps per request")
         entry("screenshot_max_width", "Screenshot width sent to Claude")
@@ -84,7 +109,7 @@ class SettingsDialog:
                                                                                     padx=10, pady=10)
         tk.Button(w, text="Save", command=self.save, width=12).grid(row=row, column=1, sticky="e", padx=10, pady=10)
         if protect:
-            w.after(200, lambda: protect(w))
+            top.after(200, lambda: protect(top))
 
     def show_licenses(self):
         import sys

@@ -87,16 +87,19 @@ class ScreenMap:
 
 
 class Screen:
-    def __init__(self, max_width: int = 1366, monitor_index: int = 1):
+    def __init__(self, max_width: int = 1366, monitor: str = "primary"):
         self.max_width = max_width
-        self.monitor_index = monitor_index
+        self.monitor = str(monitor)
         self.map: ScreenMap | None = None
+        self._mon = None  # monitor chosen at the last full screenshot; zoom reuses it
 
     def _grab(self, box=None):
         import mss
         from PIL import Image
         with mss.mss() as sct:
-            mon = sct.monitors[min(self.monitor_index, len(sct.monitors) - 1)]
+            if box is None or self._mon is None:
+                self._mon = pick_monitor(sct.monitors, self.monitor, _cursor_pos())
+            mon = self._mon
             if box is None:
                 box = mon
             raw = sct.grab(box)
@@ -127,6 +130,39 @@ class Screen:
         if scale < 1:
             img = img.resize((max(1, int(img.width * scale)), max(1, int(img.height * scale))), Image.LANCZOS)
         return img
+
+
+def _cursor_pos():
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+    pt = wintypes.POINT()
+    if ctypes.windll.user32.GetCursorPos(ctypes.byref(pt)):
+        return pt.x, pt.y
+    return None
+
+
+def pick_monitor(monitors: list, choice: str, cursor=None) -> dict:
+    """monitors is mss's list (index 0 = all screens combined).
+
+    "primary": the screen at (0, 0), which Windows always gives the primary display.
+    "mouse":   the screen the pointer is on (handy with a laptop plus an external monitor).
+    "2", "3":  that screen in Windows' order.
+    """
+    screens = monitors[1:] or monitors
+    if choice.isdigit():
+        i = int(choice)
+        return screens[min(max(i, 1), len(screens)) - 1]
+    if choice == "mouse" and cursor:
+        x, y = cursor
+        for m in screens:
+            if m["left"] <= x < m["left"] + m["width"] and m["top"] <= y < m["top"] + m["height"]:
+                return m
+    for m in screens:
+        if m["left"] == 0 and m["top"] == 0:
+            return m
+    return screens[0]
 
 
 def png_b64(img) -> str:

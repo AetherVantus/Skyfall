@@ -46,7 +46,8 @@ class OllamaAgent(CliAgent):
         super().__init__(cfg, ui, stop, history)
         self.messages: list[dict] = []
         self._pending_image: str | None = None
-        self.grid = uses_grid(cfg.ollama_model, cfg.ollama_coordinates)
+        self.model = cfg.effective_ollama_model()
+        self.grid = uses_grid(self.model, cfg.ollama_coordinates)
 
     def _coord_note(self) -> str:
         if self.grid:
@@ -83,7 +84,7 @@ class OllamaAgent(CliAgent):
             self._pending_image = None
         self.messages.append(user)
         body = json.dumps({
-            "model": self.cfg.ollama_model,
+            "model": self.model,
             "messages": self.messages,
             "stream": False,
             "format": "json",
@@ -98,8 +99,8 @@ class OllamaAgent(CliAgent):
         except urllib.error.HTTPError as e:
             detail = e.read().decode("utf-8", "replace")[:200]
             if e.code == 404:
-                raise RuntimeError(f"Ollama doesn't have the model '{self.cfg.ollama_model}'. "
-                                   f"Run: ollama pull {self.cfg.ollama_model}")
+                raise RuntimeError(f"Ollama doesn't have the model '{self.model}' yet. "
+                                   f"Open a terminal and run: ollama pull {self.model}")
             raise RuntimeError(f"Ollama error {e.code}: {detail}")
         except (urllib.error.URLError, OSError) as e:
             raise RuntimeError(f"Couldn't reach Ollama at {self.cfg.ollama_url} ({e}). Is Ollama running?")

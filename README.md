@@ -35,8 +35,25 @@ Inspired by [Freefall](https://github.com/walidboulanouar/freefall) by Walid Bou
 4. In Settings (⚙), connect Claude:
    - **Claude API**: paste an API key from the Claude Console. It's encrypted with Windows DPAPI so only your Windows account can read it. You can also set the `ANTHROPIC_API_KEY` environment variable instead.
    - **Claude Code**: install Claude Code for your user, run `claude` once to sign in with your Claude account, then choose `claude-code-cli` as the backend.
-   - **Ollama (local, optional)**: install [Ollama](https://ollama.com) for your user, run `ollama pull qwen3-vl:8b` once (about 6 GB; a PC with 16 GB of RAM or a recent GPU works best), then either choose `ollama` as the backend or leave it as the automatic backup.
+   - **Ollama (local, optional)**: install [Ollama](https://ollama.com) for your user and pull the model size that fits your PC (see [Laptop or desktop](#laptop-or-desktop)). Then choose `ollama` as the backend, or leave it as the automatic backup.
 5. Start in **Guide only** mode, press Ctrl+Space and talk.
+
+## Laptop or desktop
+
+Skyfall checks your PC's memory and whether it runs on a battery, then recommends a local model size (Settings shows "This PC" and the recommendation). "Local model size" set to `auto` uses that recommendation.
+
+| Preset | Ollama model | Download | Good for | Pull it with |
+|---|---|---|---|---|
+| Laptop (light) | `qwen3-vl:4b` | about 3 GB | 8 to 16 GB memory, no graphics card, or on battery | `ollama pull qwen3-vl:4b` |
+| Balanced | `qwen3-vl:8b` | about 6 GB | 16 GB memory, or a graphics card with 8 GB | `ollama pull qwen3-vl:8b` |
+| Desktop (powerful) | `qwen3-vl:30b` | about 20 GB | 32 GB memory or more, or a graphics card with 24 GB | `ollama pull qwen3-vl:30b` |
+
+Pick `custom` to use any other Ollama vision model (for example `qwen3-vl:2b` on very small machines). With Claude as the brain, laptop and desktop work the same, because the model runs in the cloud.
+
+Other laptop-friendly details:
+- **Small or scaled screens:** Skyfall is DPI-aware, so clicks land correctly at 125%, 150% or 200% display scaling, and the Settings window scrolls on short screens.
+- **Laptop plus external monitor:** "Screen to watch" can be `primary`, `mouse` (whichever screen the pointer is on), or a screen number.
+- **Speech:** Whisper `auto` picks `tiny.en` on smaller laptops (less than 8 GB of memory or 4 CPU threads or fewer) and `base.en` otherwise.
 
 ## Rights: never admin
 
@@ -80,7 +97,7 @@ There's no telemetry. Close or minimize anything private before asking for help,
 |---|---|---|
 | Backend | `anthropic-api` | or `claude-code-cli` |
 | Claude model | `claude-opus-5-5` | `claude-sonnet-5-5` and `claude-haiku-5-5` are faster and cheaper |
-| Ollama model | `qwen3-vl:8b` | Any Ollama vision model, for example `qwen2.5vl:7b` or `gemma3` |
+| Local model size | `auto` | `laptop`, `balanced`, `desktop`, or `custom` (then set "Custom Ollama model") |
 | Ollama coordinates | `auto` | `grid` (0-1000) for Qwen3-VL, `pixels` for most others; `auto` picks |
 | Mode when using Ollama | `confirm` | Asks before every click with the less accurate local model |
 | Use Ollama if Claude can't be reached | on | Automatic backup |
@@ -115,7 +132,7 @@ skyfall/config.py         portable settings, DPAPI-encrypted key
 
 ## Status
 
-v0.3.0. The agent loops (Claude API, Claude Code, Ollama), safety gate and helpers are unit tested, the API loop was checked against a simulated Claude API, and every build of both exe files is self-tested on a Windows machine by GitHub Actions. Capture, clicking, speech and the local-model loop still need hands-on testing on real Windows 10 and 11 PCs. Please file what you find.
+v0.4.0. The agent loops (Claude API, Claude Code, Ollama), safety gate and helpers are unit tested, the API loop was checked against a simulated Claude API, and every build of both exe files is self-tested on a Windows machine by GitHub Actions. Capture, clicking, speech and the local-model loop still need hands-on testing on real Windows 10 and 11 PCs. Please file what you find.
 
 ## Credits and licenses
 

@@ -67,6 +67,7 @@ def test_ollama_loop_with_grid_coordinates(tmp_path, monkeypatch, fake_ollama):
     assert ollama_available(url)
     cfg = Config()
     cfg.ollama_url = url
+    cfg.ollama_preset = "balanced"
     cfg.mode = "auto"
     ui = FakeUI()
     agent = OllamaAgent(cfg, ui, StopFlag())

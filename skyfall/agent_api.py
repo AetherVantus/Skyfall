@@ -106,7 +106,7 @@ class ApiAgent:
         self.ui = ui
         self.stop = stop
         self.history = history if history is not None else []
-        self.screen = Screen(max_width=cfg.screenshot_max_width)
+        self.screen = Screen(max_width=cfg.screenshot_max_width, monitor=cfg.monitor)
         self.executor = Executor(self.screen, stop, dry_run=(cfg.mode == "guide"),
                                  log=lambda *a: log.info("%s", a))
         self._client = None

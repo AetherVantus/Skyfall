@@ -118,13 +118,15 @@ class Config:
     api_key_protected: str = ""
     claude_cli_path: str = ""          # blank = find "claude" on PATH
     ollama_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "qwen3-vl:8b"
+    ollama_preset: str = "auto"         # auto | laptop | balanced | desktop | custom (see hardware.py)
+    ollama_model: str = "qwen3-vl:8b"   # used when ollama_preset is "custom"
     ollama_coordinates: str = "auto"    # auto | pixels | grid (0-1000)
     ollama_mode: str = "confirm"        # mode used with the local model (less accurate than Claude)
     fallback_to_ollama: bool = True     # if Claude can't be reached, use Ollama when it's running
     mode: str = "auto"
     stt_engine: str = "auto"
-    whisper_model: str = "base.en"
+    whisper_model: str = "auto"         # auto picks tiny.en on small laptops, base.en otherwise
+    monitor: str = "primary"            # primary | mouse (the screen the pointer is on) | 1, 2, 3...
     speak_replies: bool = False
     hotkey: str = "<ctrl>+<space>"     # toggle talk
     max_steps: int = 40                 # model round trips per request
@@ -143,6 +145,17 @@ class Config:
     @api_key.setter
     def api_key(self, value: str) -> None:
         self.api_key_protected = protect_secret(value.strip())
+
+    # -- resolved values
+    def effective_ollama_model(self) -> str:
+        from skyfall.hardware import resolve_model
+        return resolve_model(self.ollama_preset, self.ollama_model)
+
+    def effective_whisper_model(self) -> str:
+        if self.whisper_model != "auto":
+            return self.whisper_model
+        from skyfall.hardware import detect, recommend_whisper
+        return recommend_whisper(detect())
 
     # -- persistence
     @staticmethod
@@ -174,6 +187,11 @@ class Config:
             self.ollama_mode = "confirm"
         if self.ollama_coordinates not in ("auto", "pixels", "grid"):
             self.ollama_coordinates = "auto"
+        from skyfall.hardware import PRESET_NAMES
+        if self.ollama_preset not in PRESET_NAMES:
+            self.ollama_preset = "auto"
+        if self.monitor not in ("primary", "mouse") and not str(self.monitor).isdigit():
+            self.monitor = "primary"
         if self.effort not in EFFORTS:
             self.effort = "medium"
         self.max_steps = max(1, min(int(self.max_steps), 200))
