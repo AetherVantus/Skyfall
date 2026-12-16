@@ -1,4 +1,5 @@
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -178,6 +179,7 @@ def test_request_kwargs_shape(tmp_path, monkeypatch):
     json.dumps(kw["tools"])
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="on Windows this really relaunches the process")
 def test_privileges_noop_off_windows():
     from skyfall.privileges import ensure_not_admin
     assert ensure_not_admin() == "ok"
