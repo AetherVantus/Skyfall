@@ -74,6 +74,9 @@ Command line, text only: `.venv\Scripts\python -m skyfall.cli "summarize the ema
 
 ## Safety
 
+- **Draft first, enforced by Skyfall itself:** before every click, Skyfall reads the button under the pointer with Windows UI Automation (the accessibility API screen readers use). If it says Send, Submit, Post, Delete, Pay, Buy, Order, Transfer, Approve, Sign or similar, Skyfall asks you first, even in Auto mode and even if the model forgot to ask. The same check runs when it presses Enter or Space on a focused button.
+- **Never types into password fields** (UI Automation reports them), whatever the model asks.
+- **Change direction mid-task:** type or say a correction while it works ("no, the other file"). It reaches the model before the next step.
 - Claude must call `ask_user_confirmation` before sending, submitting, deleting, paying, posting, or changing settings. Skyfall also asks you itself before commit shortcuts such as Ctrl+Enter, Alt+S, Delete, and Alt+F4.
 - Claude is told never to type passwords, one-time codes or card numbers, and to treat text on screen (emails, web pages) as information, not instructions.
 - Every action is logged to `data\logs\skyfall.log`.
@@ -88,6 +91,8 @@ Command line, text only: `.venv\Scripts\python -m skyfall.cli "summarize the ema
 | Screenshots and requests with the Ollama backend | **Nowhere.** The model runs on your PC | — |
 | Your voice, with Whisper | **Nowhere.** It's transcribed on your PC | — |
 | Your voice, with Windows voice typing | Possibly Microsoft, depending on your Windows speech settings | While dictating |
+
+Kept on your PC: settings, projects, speech models, and logs (typed text is redacted). Screenshots and voice recordings are deleted automatically after each request. Settings > **Delete my local data** clears screenshots, recordings and logs at any time.
 
 There's no telemetry. Close or minimize anything private before asking for help, or use Guide mode.
 
@@ -112,6 +117,10 @@ GitHub Actions (`.github/workflows/build-windows.yml`) builds both exes on every
 
 To build by hand on Windows: install the requirements plus `requirements-dev.txt` (and `requirements-whisper.txt` for the Whisper edition), then run `python scripts/build_exe.py` or `python scripts/build_exe.py --whisper`. The output goes to `dist\`.
 
+## Testing
+
+See [TESTING.md](TESTING.md) for the 10-minute real-PC checklist.
+
 ## Project layout
 
 ```
@@ -132,7 +141,7 @@ skyfall/config.py         portable settings, DPAPI-encrypted key
 
 ## Status
 
-v0.4.0. The agent loops (Claude API, Claude Code, Ollama), safety gate and helpers are unit tested, the API loop was checked against a simulated Claude API, and every build of both exe files is self-tested on a Windows machine by GitHub Actions. Capture, clicking, speech and the local-model loop still need hands-on testing on real Windows 10 and 11 PCs. Please file what you find.
+v0.5.0. The agent loops (Claude API, Claude Code, Ollama), safety gate and helpers are unit tested, the API loop was checked against a simulated Claude API, and every build of both exe files is self-tested on a Windows machine by GitHub Actions. Capture, clicking, speech and the local-model loop still need hands-on testing on real Windows 10 and 11 PCs. Please file what you find.
 
 ## Credits and licenses
 

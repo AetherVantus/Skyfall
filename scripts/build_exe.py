@@ -29,6 +29,10 @@ def main() -> int:
     if a.whisper:
         args += ["--collect-all=ctranslate2", "--collect-binaries=onnxruntime", "--collect-all=av",
                  "--collect-data=tokenizers"]
+    if sys.platform == "win32":
+        # Generate the UI Automation COM wrapper now so it is bundled (the frozen exe can't generate it).
+        subprocess.run([sys.executable, "-c", "import comtypes.client as c; c.GetModule('UIAutomationCore.dll')"],
+                       check=True)
     # Licenses and notices travel inside the exe (Settings > Licenses shows them).
     subprocess.run([sys.executable, str(ROOT / "scripts" / "gen_licenses.py")] + (["--whisper"] if a.whisper else []),
                    check=True, cwd=ROOT)

@@ -77,7 +77,8 @@ class Executor:
             raise ActionError("Stopped by the user.")
         if name not in MEMBERS:
             raise ActionError(f"Unknown or unimplemented member: {name}")
-        self.log("action", name, inp)
+        from skyfall.privacy import redact_action
+        self.log("action", name, redact_action(inp))
 
         if name == "screenshot":
             img, _ = self.screen.screenshot()

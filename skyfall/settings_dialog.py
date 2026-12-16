@@ -107,9 +107,19 @@ class SettingsDialog:
         row += 1
         tk.Button(w, text="Licenses and credits", command=self.show_licenses).grid(row=row, column=0, sticky="w",
                                                                                     padx=10, pady=10)
+        tk.Button(w, text="Delete my local data", command=self.delete_data).grid(row=row + 1, column=0, sticky="w",
+                                                                                 padx=10, pady=(0, 10))
         tk.Button(w, text="Save", command=self.save, width=12).grid(row=row, column=1, sticky="e", padx=10, pady=10)
         if protect:
             top.after(200, lambda: protect(top))
+
+    def delete_data(self):
+        from tkinter import messagebox
+        from skyfall.privacy import delete_local_data
+        if messagebox.askyesno("Delete local data", "Delete Skyfall's screenshots, voice recordings and logs "
+                               "from this PC? Settings, projects and speech models are kept.", parent=self.win):
+            removed = delete_local_data()
+            messagebox.showinfo("Deleted", "Deleted: " + ", ".join(removed), parent=self.win)
 
     def show_licenses(self):
         import sys

@@ -55,6 +55,16 @@ class TkBridge:
     def point_at(self, x: int, y: int, label: str) -> None:
         self._post(self.app.show_pointer, x, y, label)
 
+    def pending_feedback(self) -> str:
+        """Things the user said or typed while the agent was working."""
+        items = []
+        while True:
+            try:
+                items.append(self.app.feedback.get_nowait())
+            except queue.Empty:
+                break
+        return "\n".join(items)
+
     def confirm(self, summary: str) -> bool:
         done = threading.Event()
         box = {"ok": False}
@@ -101,6 +111,7 @@ class SkyfallApp:
         self.cfg = Config.load()
         self.stop = StopFlag()
         self.q: queue.Queue = queue.Queue()
+        self.feedback: queue.Queue = queue.Queue()  # mid-task corrections
         self.history: list[str] = []
         self.busy = False
         self._dictating = False
@@ -282,6 +293,11 @@ class SkyfallApp:
         except Exception as e:
             self.q.put((self.set_status, (str(e),)))
             return
+        finally:
+            try:
+                path.unlink()  # voice recordings are never kept
+            except OSError:
+                pass
         if not text:
             self.q.put((self.set_status, ("Couldn't make out any words. Try again or type it.",)))
             return
@@ -299,10 +315,15 @@ class SkyfallApp:
             self.emergency_stop()
             return
         if self.busy:
-            self.set_status("Still working on the last request. Press Stop first.")
+            # Change direction mid-task: the agent picks this up before its next step.
+            self.add_message("You", text)
+            self.feedback.put(text)
+            self.set_status("Got it. I'll adjust at the next step.")
             return
         self.add_message("You", text)
         self.stop.clear()
+        while not self.feedback.empty():
+            self.feedback.get_nowait()
         self.busy = True
         threading.Thread(target=self._run_agent, args=(text,), daemon=True).start()
 
@@ -319,6 +340,8 @@ class SkyfallApp:
             log.exception("agent crashed")
             bridge.say(f"Something went wrong: {type(e).__name__}: {e}")
         finally:
+            from skyfall.privacy import clear_temp
+            clear_temp()
             self.busy = False
             bridge.status("Ready.")
 
@@ -415,6 +438,8 @@ class SkyfallApp:
         if self.recorder.recording:
             self.recorder.stop()
         self.kill.stop()
+        from skyfall.privacy import clear_temp
+        clear_temp()
         if self._hotkeys:
             self._hotkeys.stop()
         self.root.destroy()
@@ -433,6 +458,12 @@ def selftest(out_path: str) -> int:
             results.append(f"ok {mod}")
         except Exception as e:
             results.append(f"FAIL {mod}: {type(e).__name__}: {e}")
+    if sys.platform == "win32":
+        try:
+            from skyfall.uia import UIA
+            results.append("ok ui-automation" if UIA().available else "FAIL ui-automation: unavailable")
+        except Exception as e:
+            results.append(f"FAIL ui-automation: {type(e).__name__}: {e}")
     from skyfall.voice import whisper_available
     if whisper_available():
         try:

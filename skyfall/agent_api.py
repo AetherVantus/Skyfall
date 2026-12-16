@@ -9,14 +9,13 @@ import logging
 
 from skyfall.executor import ActionError, Executor
 from skyfall.prompts import system_prompt
-from skyfall.safety import StopFlag, is_commit_key
-from skyfall.keys import parse_combo
+from skyfall.gate import READ_ONLY as READ_ONLY_MEMBERS, Gate, describe_action  # noqa: F401
+from skyfall.safety import StopFlag
 from skyfall.screen import Screen, png_b64
 
 log = logging.getLogger("skyfall.api")
 
 HALT_TEXT = "Not executed: an earlier computer action in this turn failed."
-READ_ONLY_MEMBERS = {"screenshot", "zoom", "cursor_position", "wait", "mouse_move"}
 ALL_MEMBERS = [
     "screenshot", "zoom", "left_click", "right_click", "middle_click", "double_click", "triple_click",
     "left_click_drag", "mouse_move", "left_mouse_down", "left_mouse_up", "cursor_position",
@@ -82,17 +81,6 @@ CUSTOM_TOOLS = [
 ]
 
 
-def describe_action(name: str, inp: dict) -> str:
-    if name == "type":
-        t = str(inp.get("text", ""))
-        return f'type "{t[:80]}{"..." if len(t) > 80 else ""}"'
-    if name == "key":
-        return f"press {inp.get('text')}"
-    if "coordinate" in inp:
-        return f"{name.replace('_', ' ')} at {inp['coordinate']}"
-    return name.replace("_", " ")
-
-
 def toolset_entry(mode: str) -> dict:
     entry: dict = {"type": "computer_toolset_20260801"}
     if mode == "guide":
@@ -109,6 +97,7 @@ class ApiAgent:
         self.screen = Screen(max_width=cfg.screenshot_max_width, monitor=cfg.monitor)
         self.executor = Executor(self.screen, stop, dry_run=(cfg.mode == "guide"),
                                  log=lambda *a: log.info("%s", a))
+        self.gate = Gate(cfg, ui, self.screen, cursor=lambda: tuple(self.executor.pg.position()))
         self._client = None
 
     @property
@@ -197,14 +186,22 @@ class ApiAgent:
                     if results[-1].get("is_error") and getattr(block, "toolset_name", None) == "computer":
                         halted = True
 
-            if not results:
+            feedback = self._feedback()
+            if not results and not feedback:
                 if response.stop_reason == "max_tokens":
                     self.ui.say("The reply was cut off. Try a shorter request.")
                 return last_text or "done"
+            if feedback:
+                results.append({"type": "text", "text": f"The user just said (while you were working): {feedback}\n"
+                                                        "Adjust your plan to this right away."})
             messages.append({"role": "user", "content": results})
 
         self.ui.say(f"I stopped after {self.cfg.max_steps} steps. Tell me how to continue.")
         return "step-limit"
+
+    def _feedback(self) -> str:
+        fn = getattr(self.ui, "pending_feedback", None)
+        return fn() if fn else ""
 
     # ------------------------------------------------------------------
     def _handle_tool(self, block, halted: bool) -> dict:
@@ -215,8 +212,9 @@ class ApiAgent:
             base = {"type": "tool_result", "tool_use_id": tid, "toolset_name": "computer"}
             if halted or self.stop.is_set():
                 return {**base, "is_error": True, "content": HALT_TEXT}
-            if not self._gate(name, inp):
-                return {**base, "is_error": True, "content": "The user declined this action."}
+            allowed, why = self._gate(name, inp)
+            if not allowed:
+                return {**base, "is_error": True, "content": why or "The user declined this action."}
             try:
                 kind, value = self.executor.run(name, inp)
             except ActionError as e:
@@ -238,6 +236,8 @@ class ApiAgent:
             return {**base, "content": "Draft shown to the user."}
         if name == "ask_user_confirmation":
             ok = self.ui.confirm(str(inp.get("summary", "")))
+            if ok:
+                self.gate.note_approval()
             return {**base, "content": "approved" if ok else "declined"}
         if name == "point_at":
             m = self.screen.map
@@ -249,12 +249,5 @@ class ApiAgent:
             return {**base, "content": "shown"}
         return {**base, "is_error": True, "content": f"Unknown tool {name}"}
 
-    def _gate(self, name: str, inp: dict) -> bool:
-        """Client-side safety gate, in addition to the model's own ask_user_confirmation."""
-        if name in READ_ONLY_MEMBERS:
-            return True
-        if self.cfg.mode == "confirm":
-            return self.ui.confirm(describe_action(name, inp))
-        if name == "key" and is_commit_key(parse_combo(str(inp.get("text", "")))):
-            return self.ui.confirm(f"{describe_action(name, inp)} (this often sends or deletes)")
-        return True
+    def _gate(self, name: str, inp: dict) -> tuple[bool, str]:
+        return self.gate.check(name, inp)

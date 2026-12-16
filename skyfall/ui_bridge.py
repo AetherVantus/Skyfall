@@ -37,3 +37,6 @@ class ConsoleUI:
 
     def point_at(self, x: int, y: int, label: str) -> None:
         print(f"[point] ({x},{y}) {label}")
+
+    def pending_feedback(self) -> str:
+        return ""

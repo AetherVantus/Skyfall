@@ -9,6 +9,8 @@ from skyfall import instant
 from skyfall.agent_api import ApiAgent, toolset_entry, HALT_TEXT
 from skyfall.agent_cli import parse_reply
 from skyfall.config import Config, protect_secret, unprotect_secret
+from skyfall.gate import Gate
+from skyfall.uia import Target
 from skyfall.keys import parse_combo, modifiers
 from skyfall.safety import StopFlag, is_commit_key, looks_risky_text
 from skyfall.screen import ScreenMap, resized_size, target_size
@@ -116,6 +118,18 @@ class FakeExecutor:
         return "text", "OK"
 
 
+class FakeUIA:
+    available = True
+    under = Target(["Body text"])
+    focus = Target(["Message"])
+
+    def at_point(self, x, y):
+        return self.under
+
+    def focused(self):
+        return self.focus
+
+
 def _block(name, inp, toolset="computer", bid="t1"):
     return SimpleNamespace(type="tool_use", name=name, input=inp, id=bid, toolset_name=toolset)
 
@@ -127,6 +141,7 @@ def make_agent(tmp_path, monkeypatch, mode="auto", approve=True):
     ui = FakeUI(approve)
     a = ApiAgent(cfg, ui, StopFlag())
     a.executor = FakeExecutor()
+    a.gate = Gate(cfg, ui, a.screen, cursor=lambda: (1, 1), uia_factory=FakeUIA)
     return a, ui
 
 
@@ -207,3 +222,18 @@ def test_parse_hotkey():
     assert parse_hotkey("f9") == (0, 0x78)
     with pytest.raises(ValueError):
         parse_hotkey("ctrl+")
+
+
+def test_redact_and_delete(tmp_path, monkeypatch):
+    monkeypatch.setenv("SKYFALL_DATA", str(tmp_path))
+    from skyfall.privacy import delete_local_data, redact_action
+    assert redact_action({"text": "ctrl+s"}) == {"text": "ctrl+s"}
+    assert redact_action({"text": "Dear Dana, the deck is attached"})["text"] == "<31 characters>"
+    (tmp_path / "shots").mkdir()
+    (tmp_path / "shots" / "a.png").write_bytes(b"x")
+    (tmp_path / "last_utterance.wav").write_bytes(b"x")
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "skyfall.log.1").write_text("old")
+    delete_local_data()
+    assert not (tmp_path / "shots").exists() and not (tmp_path / "last_utterance.wav").exists()
+    assert not (tmp_path / "logs" / "skyfall.log.1").exists()

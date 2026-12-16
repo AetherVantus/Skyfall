@@ -14,12 +14,11 @@ import subprocess
 import sys
 import time
 
-from skyfall.agent_api import READ_ONLY_MEMBERS, describe_action
+from skyfall.gate import Gate
 from skyfall.config import data_dir
 from skyfall.executor import ActionError, Executor
-from skyfall.keys import parse_combo
 from skyfall.prompts import system_prompt
-from skyfall.safety import StopFlag, is_commit_key
+from skyfall.safety import StopFlag
 from skyfall.screen import Screen
 
 log = logging.getLogger("skyfall.cli")
@@ -86,6 +85,7 @@ class CliAgent:
         self.shots = data_dir() / "shots"
         self.shots.mkdir(parents=True, exist_ok=True)
         self.session_id: str | None = None
+        self.gate = Gate(cfg, ui, self.screen, cursor=lambda: tuple(self.executor.pg.position()))
 
     def _call(self, prompt: str) -> str:
         exe = find_claude(self.cfg.claude_cli_path)
@@ -156,13 +156,16 @@ class CliAgent:
             confirm = str(reply.get("confirm") or "").strip()
             if confirm:
                 ok = self.ui.confirm(confirm)
+                if ok:
+                    self.gate.note_approval()
                 prompt = f"The user {'APPROVED' if ok else 'DECLINED'}: {confirm}\n\n{self._shot()}"
                 continue
             feedback = []
             for act in reply["actions"]:
                 name, inp = act["name"], self._convert_input(act.get("input") or {})
-                if not self._gate(name, inp):
-                    feedback.append(f"{name}: declined by the user; stopped this batch.")
+                allowed, why = self.gate.check(name, inp)
+                if not allowed:
+                    feedback.append(f"{name}: {why or 'declined by the user'} Stopped this batch.")
                     break
                 try:
                     kind, value = self.executor.run(name, inp)
@@ -173,9 +176,12 @@ class CliAgent:
                 except Exception as e:
                     feedback.append(f"{name}: FAILED ({type(e).__name__}: {e}); stopped this batch.")
                     break
-            if reply.get("done") and not reply["actions"]:
+            fn = getattr(self.ui, "pending_feedback", None)
+            said = fn() if fn else ""
+            if reply.get("done") and not reply["actions"] and not said:
                 return say or "done"
-            prompt = ("Results:\n" + "\n".join(feedback or ["(no actions)"]) + "\n\n" + self._shot())
+            extra = f"\n\nThe user just said (while you were working): {said}\nAdjust your plan to this." if said else ""
+            prompt = ("Results:\n" + "\n".join(feedback or ["(no actions)"]) + extra + "\n\n" + self._shot())
         self.ui.say(f"I stopped after {self.cfg.max_steps} steps. Tell me how to continue.")
         return "step-limit"
 
@@ -192,12 +198,3 @@ class CliAgent:
             if isinstance(v, (list, tuple)) and len(v) == 2:
                 out[key] = list(self._convert_xy(v))
         return out
-
-    def _gate(self, name: str, inp: dict) -> bool:
-        if name in READ_ONLY_MEMBERS:
-            return True
-        if self.cfg.mode == "confirm":
-            return self.ui.confirm(describe_action(name, inp))
-        if name == "key" and is_commit_key(parse_combo(str(inp.get("text", "")))):
-            return self.ui.confirm(f"{describe_action(name, inp)} (this often sends or deletes)")
-        return True
