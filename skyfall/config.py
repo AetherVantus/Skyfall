@@ -21,7 +21,7 @@ from pathlib import Path
 IS_WINDOWS = sys.platform == "win32"
 
 MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
-BACKENDS = ["anthropic-api", "claude-code-cli"]
+BACKENDS = ["anthropic-api", "claude-code-cli", "ollama"]
 MODES = ["auto", "confirm", "guide"]  # auto = act, ask before risky; confirm = ask every step; guide = never act
 STT_ENGINES = ["auto", "whisper", "voice-typing", "off"]  # auto = whisper if bundled, else voice-typing
 EFFORTS = ["low", "medium", "high"]
@@ -117,6 +117,11 @@ class Config:
     effort: str = "medium"
     api_key_protected: str = ""
     claude_cli_path: str = ""          # blank = find "claude" on PATH
+    ollama_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "qwen3-vl:8b"
+    ollama_coordinates: str = "auto"    # auto | pixels | grid (0-1000)
+    ollama_mode: str = "confirm"        # mode used with the local model (less accurate than Claude)
+    fallback_to_ollama: bool = True     # if Claude can't be reached, use Ollama when it's running
     mode: str = "auto"
     stt_engine: str = "auto"
     whisper_model: str = "base.en"
@@ -165,6 +170,10 @@ class Config:
             self.mode = "auto"
         if self.stt_engine not in STT_ENGINES:
             self.stt_engine = "auto"
+        if self.ollama_mode not in MODES:
+            self.ollama_mode = "confirm"
+        if self.ollama_coordinates not in ("auto", "pixels", "grid"):
+            self.ollama_coordinates = "auto"
         if self.effort not in EFFORTS:
             self.effort = "medium"
         self.max_steps = max(1, min(int(self.max_steps), 200))

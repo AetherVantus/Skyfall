@@ -71,6 +71,31 @@ class TkBridge:
         return box["ok"]
 
 
+def run_backend(cfg, ui, stop, history, text: str) -> str:
+    """Run one request on the chosen backend, falling back to a local Ollama model if Claude is unreachable."""
+    if cfg.backend == "ollama":
+        return _run_ollama(cfg, ui, stop, history, text)
+    if cfg.backend == "claude-code-cli":
+        from skyfall.agent_cli import CliAgent as Agent
+    else:
+        from skyfall.agent_api import ApiAgent as Agent
+    result = Agent(cfg, ui, stop, history).run(text)
+    if result == "error" and cfg.fallback_to_ollama and not stop.is_set():
+        from skyfall.agent_ollama import ollama_available
+        if ollama_available(cfg.ollama_url):
+            ui.say(f"Claude isn't available, so I'm using the local model ({cfg.ollama_model}) instead. "
+                   "It's less accurate, so I'll ask before each step.")
+            return _run_ollama(cfg, ui, stop, history, text)
+    return result
+
+
+def _run_ollama(cfg, ui, stop, history, text: str) -> str:
+    import dataclasses
+    from skyfall.agent_ollama import OllamaAgent
+    local = dataclasses.replace(cfg, mode=cfg.mode if cfg.mode == "guide" else cfg.ollama_mode)
+    return OllamaAgent(local, ui, stop, history).run(text)
+
+
 class SkyfallApp:
     def __init__(self) -> None:
         self.cfg = Config.load()
@@ -146,7 +171,8 @@ class SkyfallApp:
         if self.cfg.backend == "anthropic-api" and not self.cfg.api_key and not os.environ.get("ANTHROPIC_API_KEY"):
             if first_run:
                 self.add_message("Skyfall", "Welcome! Open Settings (⚙) to connect Claude: paste an API key, "
-                                            "or choose the Claude Code backend to use your Claude subscription.")
+                                            "choose the Claude Code backend to use your Claude subscription, "
+                                            "or choose 'ollama' to use a free local model running on this PC.")
                 self.open_settings()
 
     def _protect(self, win) -> None:
@@ -287,11 +313,7 @@ class SkyfallApp:
             if actions:
                 self._run_instant(actions, bridge)
                 return
-            if self.cfg.backend == "claude-code-cli":
-                from skyfall.agent_cli import CliAgent as Agent
-            else:
-                from skyfall.agent_api import ApiAgent as Agent
-            result = Agent(self.cfg, bridge, self.stop, self.history).run(text)
+            result = run_backend(self.cfg, bridge, self.stop, self.history, text)
             self.history.append(f"{text} -> {str(result)[:120]}")
         except Exception as e:
             log.exception("agent crashed")
@@ -405,7 +427,7 @@ def selftest(out_path: str) -> int:
     """Used by the build pipeline: import every runtime dependency inside the frozen exe."""
     results = []
     for mod in ("anthropic", "mss", "PIL.Image", "pyautogui", "pyperclip", "sounddevice", "comtypes.client", "tkinter", "skyfall.agent_api", "skyfall.agent_cli",
-                "skyfall.winkeys"):
+                "skyfall.agent_ollama", "skyfall.winkeys"):
         try:
             __import__(mod)
             results.append(f"ok {mod}")

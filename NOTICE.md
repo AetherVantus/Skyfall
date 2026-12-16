@@ -58,6 +58,11 @@ LGPL or GPL code apart from the PyInstaller bootloader, which is covered by its 
 
 Skyfall deliberately does not bundle MouseInfo (GPL-3.0), an optional PyAutoGUI add-on it doesn't use.
 
+## Not bundled
+
+Ollama (MIT) and any model you download with it (for example Qwen3-VL, Apache-2.0) are installed
+separately by you and keep their own licenses. Skyfall only talks to Ollama over its local HTTP API.
+
 ## Trademarks
 
 Claude is a trademark of Anthropic. OpenAI and Skydive are trademarks of OpenAI. Windows is a

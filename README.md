@@ -1,6 +1,6 @@
 # Skyfall
 
-**Talk, it clicks.** An open-source voice and screen agent for Windows, powered by Claude.
+**Talk, it clicks.** An open-source voice and screen agent for Windows, powered by Claude, with a free local model (Ollama) as a backup.
 
 Skyfall sits in a small always-on-top bar. Press **Ctrl+Space**, say what you want ("reply to Dana's email and say I'll send the deck Friday", "find last month's invoice in Downloads and attach it", "what does this error mean?"), and Skyfall looks at your screen, explains, drafts, or does the clicking and typing for you. It is a single portable `.exe` with **no installer, no admin rights, and no system changes**.
 
@@ -19,9 +19,10 @@ Inspired by [Freefall](https://github.com/walidboulanouar/freefall) by Walid Bou
   - **Auto**: acts, and asks before anything that sends, submits, deletes, pays or posts.
   - **Confirm every step**: approve each click and keystroke.
   - **Guide only**: never clicks or types. It explains and draws a red ring where you should click.
-- **Two ways to connect to Claude:**
-  - **Claude API** (API key), with the full computer use toolset.
+- **Three ways to run the brain:**
+  - **Claude API** (API key), with the full computer use toolset. Most accurate.
   - **Claude Code** (your Claude Pro or Max subscription through the `claude` CLI, no API key needed).
+  - **Ollama** (a free open vision model running on your own PC, such as Qwen3-VL). Nothing leaves your computer, but it reads screens and picks click spots less accurately than Claude, so it asks before every step by default. With "Use Ollama if Claude can't be reached" on, Skyfall switches to it automatically when Claude is down or not set up.
 - **Instant commands** with no model call: "scroll down", "next tab", "press ctrl s", "type hello", "open notepad", "undo".
 - **Spoken replies** (optional) with the built-in Windows voice.
 - **Stop anytime:** press **Esc twice**, click **Stop**, say "stop", or slam the mouse into a screen corner.
@@ -34,6 +35,7 @@ Inspired by [Freefall](https://github.com/walidboulanouar/freefall) by Walid Bou
 4. In Settings (⚙), connect Claude:
    - **Claude API**: paste an API key from the Claude Console. It's encrypted with Windows DPAPI so only your Windows account can read it. You can also set the `ANTHROPIC_API_KEY` environment variable instead.
    - **Claude Code**: install Claude Code for your user, run `claude` once to sign in with your Claude account, then choose `claude-code-cli` as the backend.
+   - **Ollama (local, optional)**: install [Ollama](https://ollama.com) for your user, run `ollama pull qwen3-vl:8b` once (about 6 GB; a PC with 16 GB of RAM or a recent GPU works best), then either choose `ollama` as the backend or leave it as the automatic backup.
 5. Start in **Guide only** mode, press Ctrl+Space and talk.
 
 ## Rights: never admin
@@ -66,6 +68,7 @@ Command line, text only: `.venv\Scripts\python -m skyfall.cli "summarize the ema
 |---|---|---|
 | Screenshots of your main monitor (minus Skyfall's own windows) | Anthropic (Claude API or Claude Code) | Only while working on a request |
 | Your request as text | Anthropic | Each request |
+| Screenshots and requests with the Ollama backend | **Nowhere.** The model runs on your PC | — |
 | Your voice, with Whisper | **Nowhere.** It's transcribed on your PC | — |
 | Your voice, with Windows voice typing | Possibly Microsoft, depending on your Windows speech settings | While dictating |
 
@@ -76,7 +79,11 @@ There's no telemetry. Close or minimize anything private before asking for help,
 | Setting | Default | Notes |
 |---|---|---|
 | Backend | `anthropic-api` | or `claude-code-cli` |
-| Model | `claude-opus-5-5` | `claude-sonnet-5-5` and `claude-haiku-5-5` are faster and cheaper |
+| Claude model | `claude-opus-5-5` | `claude-sonnet-5-5` and `claude-haiku-5-5` are faster and cheaper |
+| Ollama model | `qwen3-vl:8b` | Any Ollama vision model, for example `qwen2.5vl:7b` or `gemma3` |
+| Ollama coordinates | `auto` | `grid` (0-1000) for Qwen3-VL, `pixels` for most others; `auto` picks |
+| Mode when using Ollama | `confirm` | Asks before every click with the less accurate local model |
+| Use Ollama if Claude can't be reached | on | Automatic backup |
 | Effort | `medium` | `low` is quicker for simple clicks |
 | Speech engine | `auto` | Whisper if the exe includes it, otherwise Windows voice typing |
 | Screenshot width | 1366 | Larger is sharper but costs more tokens |
@@ -97,6 +104,7 @@ skyfall/privileges.py     never-admin: drops to Basic User if started elevated
 skyfall/app.py            Tk bar, voice toggle, drafts, pointer overlay
 skyfall/agent_api.py      Claude API loop with the computer use toolset + Skyfall tools
 skyfall/agent_cli.py      Claude Code (subscription) loop
+skyfall/agent_ollama.py   local Ollama model loop (backup)
 skyfall/executor.py       mouse and keyboard actions (pyautogui)
 skyfall/screen.py         capture, image sizing, coordinate mapping, hide-from-capture
 skyfall/voice.py          recording, Whisper speech-to-text, Windows (SAPI) text-to-speech
@@ -107,11 +115,11 @@ skyfall/config.py         portable settings, DPAPI-encrypted key
 
 ## Status
 
-v0.2.0. The agent loop, safety gate and helpers are unit tested, the API loop was checked against a simulated Claude API, and the one-file build was checked with PyInstaller. The Windows parts (capture, input, speech, the admin-rights drop) still need testing on real Windows 10 and 11 machines. Please file what you find.
+v0.3.0. The agent loops (Claude API, Claude Code, Ollama), safety gate and helpers are unit tested, the API loop was checked against a simulated Claude API, and every build of both exe files is self-tested on a Windows machine by GitHub Actions. Capture, clicking, speech and the local-model loop still need hands-on testing on real Windows 10 and 11 PCs. Please file what you find.
 
 ## Credits and licenses
 
-Skyfall is open source under the [MIT License](LICENSE). You can use, change and share it, including commercially, as long as you keep the copyright and license notice.
+Skyfall is open source under the [MIT License](LICENSE). You can use, change and share it, including commercially, as long as you keep the copyright and license notice. Ollama and the models you pull with it aren't bundled and keep their own licenses (Ollama is MIT, Qwen3-VL is Apache-2.0).
 
 - **Freefall** (MIT) by Walid Boulanouar and the Freefall contributors inspired Skyfall's design. No Freefall code is included.
 - **Anthropic**'s computer use and image sizing documentation; `resized_size` in `skyfall/screen.py` is adapted from it.

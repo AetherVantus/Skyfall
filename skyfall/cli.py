@@ -15,7 +15,7 @@ def main(argv=None) -> int:
     p.add_argument("--guide", action="store_true", help="look and explain only; never click or type")
     p.add_argument("--confirm", action="store_true", help="ask before every action")
     p.add_argument("--yes", action="store_true", help="auto-approve confirmations (careful)")
-    p.add_argument("--backend", choices=["anthropic-api", "claude-code-cli"])
+    p.add_argument("--backend", choices=["anthropic-api", "claude-code-cli", "ollama"])
     p.add_argument("--model")
     a = p.parse_args(argv)
 
@@ -32,11 +32,8 @@ def main(argv=None) -> int:
     stop = StopFlag()
     KillSwitch(stop.set).start()
     ui = ConsoleUI(auto_approve=a.yes)
-    if cfg.backend == "claude-code-cli":
-        from skyfall.agent_cli import CliAgent as Agent
-    else:
-        from skyfall.agent_api import ApiAgent as Agent
-    result = Agent(cfg, ui, stop).run(a.request)
+    from skyfall.app import run_backend
+    result = run_backend(cfg, ui, stop, [], a.request)
     print(result)
     return 0
 

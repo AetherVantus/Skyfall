@@ -150,7 +150,8 @@ class CliAgent:
             point = reply.get("point")
             if isinstance(point, dict) and "x" in point and "y" in point:
                 if self.screen.map:
-                    x, y = self.screen.map.to_screen(point["x"], point["y"])
+                    px, py = self._convert_xy([point["x"], point["y"]])
+                    x, y = self.screen.map.to_screen(px, py)
                     self.ui.point_at(x, y, str(point.get("label", "")))
             confirm = str(reply.get("confirm") or "").strip()
             if confirm:
@@ -159,7 +160,7 @@ class CliAgent:
                 continue
             feedback = []
             for act in reply["actions"]:
-                name, inp = act["name"], act.get("input") or {}
+                name, inp = act["name"], self._convert_input(act.get("input") or {})
                 if not self._gate(name, inp):
                     feedback.append(f"{name}: declined by the user; stopped this batch.")
                     break
@@ -177,6 +178,20 @@ class CliAgent:
             prompt = ("Results:\n" + "\n".join(feedback or ["(no actions)"]) + "\n\n" + self._shot())
         self.ui.say(f"I stopped after {self.cfg.max_steps} steps. Tell me how to continue.")
         return "step-limit"
+
+    # Coordinate hooks: identity here; the Ollama backend maps 0-1000 grids to screenshot pixels.
+    def _convert_xy(self, xy):
+        return xy
+
+    def _convert_input(self, inp: dict) -> dict:
+        if not isinstance(inp, dict):
+            return {}
+        out = dict(inp)
+        for key in ("coordinate", "start_coordinate"):
+            v = out.get(key)
+            if isinstance(v, (list, tuple)) and len(v) == 2:
+                out[key] = list(self._convert_xy(v))
+        return out
 
     def _gate(self, name: str, inp: dict) -> bool:
         if name in READ_ONLY_MEMBERS:
